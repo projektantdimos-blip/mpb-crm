@@ -180,6 +180,10 @@
   css.textContent =
     ".chat-badge{display:inline-block;min-width:18px;padding:0 5px;margin-left:6px;border-radius:9px;background:var(--orange);color:#fff;font-size:.72rem;font-weight:700;line-height:18px;text-align:center}" +
     "#chat-app{max-width:1400px;margin:0 auto;padding:14px 16px 24px}" +
+    "#chat-app header.top{display:flex;align-items:center;gap:12px}" +
+    ".chat-topacts{margin-left:auto;display:flex;gap:8px}" +
+    ".chat-supbtn{padding:8px 14px;border-radius:10px;border:1px solid var(--line);background:var(--card);font:inherit;font-weight:600;color:var(--ink);cursor:pointer}" +
+    ".chat-supbtn:hover{border-color:var(--brand-2);color:var(--blue)}" +
     ".chat-banner{margin-bottom:10px;padding:9px 12px;border-radius:8px;background:var(--bad-l);color:var(--bad);font-size:.88rem}" +
     ".chat-wrap{display:grid;grid-template-columns:340px 1fr;height:calc(100vh - 230px);min-height:440px;background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden}" +
     ".chat-list{display:flex;flex-direction:column;border-right:1px solid var(--line);min-height:0}" +
@@ -212,7 +216,14 @@
     "#chatHead .back{display:none;border:0;background:none;font-size:1.3rem;cursor:pointer;color:var(--blue);padding:0 4px}" +
     "#chatHead b{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}" +
     ".chat-pill{border-radius:10px;padding:2px 9px;font-size:.75rem;font-weight:600;color:#fff;flex:none}" +
-    "#chatMsgs{flex:1;overflow-y:auto;padding:14px;display:flex;flex-direction:column;gap:8px;background:var(--bg)}" +
+    "#chatMsgs{flex:1;overflow-y:auto;padding:16px 18px;display:flex;flex-direction:column;gap:8px;background:radial-gradient(circle at 1px 1px,rgba(90,120,150,.07) 1px,transparent 0) 0 0/22px 22px,linear-gradient(165deg,#eef5f1 0%,#e9eff8 100%)}" +
+    "#chatMsgs.dark{background:radial-gradient(900px 500px at 85% -10%,rgba(106,79,208,.22) 0%,transparent 60%),radial-gradient(circle at 1px 1px,rgba(140,150,200,.09) 1px,transparent 0) 0 0/22px 22px,linear-gradient(165deg,#0e1326 0%,#0a0f1e 100%)}" +
+    "#chatMsgs.dark .cm{background:#1d2542;color:#e9edf8;border-color:transparent;border-bottom-left-radius:5px}" +
+    "#chatMsgs.dark .cm.out{background:#6a4fd0;color:#fff;border-bottom-left-radius:14px;border-bottom-right-radius:5px}" +
+    "#chatMsgs.dark .cm .mt,#chatMsgs.dark .cm .sj,#chatMsgs.dark .cm .sj2{color:#8b96b8}" +
+    "#chatMsgs.dark .cm .cf{background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.15);color:#bfe0ff}" +
+    "#chatMsgs .cm.mail{max-width:min(720px,100%);background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px;box-shadow:var(--shadow-s)}" +
+    "#chatMsgs .cm.mail .sj2{font-size:.95rem;font-weight:800;color:var(--ink);margin-bottom:8px}" +
     ".cm{max-width:min(620px,82%);padding:8px 12px;border-radius:12px;background:var(--card);border:1px solid var(--line);white-space:pre-wrap;word-wrap:break-word;overflow-wrap:anywhere}" +
     ".cm.out{align-self:flex-end;background:var(--blue-l);border-color:transparent}" +
     ".cm .sj{font-size:.78rem;font-weight:600;color:var(--muted);margin-bottom:3px}" +
@@ -245,7 +256,8 @@
 
   function build() {
     root.innerHTML =
-      '<header class="top"><div class="brand"><div><h1>Общение с клиентами</h1><p>Почта, Telegram и Max — в одном окне, с привязкой к клиентам и задачам</p></div></div></header>' +
+      '<header class="top"><div class="brand"><div><h1>Общение с клиентами</h1><p>Почта, Telegram и Max — в одном окне, с привязкой к клиентам и задачам</p></div></div>' +
+        '<div class="chat-topacts"><button type="button" id="supBtn" class="chat-supbtn">🏭 Поставщики</button></div></header>' +
       '<div id="chatBanner"></div>' +
       '<div class="chat-wrap" id="chatWrap">' +
         '<aside class="chat-list"><div class="chat-tools"><button type="button" id="chatNew" class="chat-new">' + IC.plus + 'Новое сообщение</button><div class="chat-chips" id="chatChips"></div><input id="chatQ" type="search" placeholder="Поиск по имени и тексту">' +
@@ -267,6 +279,7 @@
     el.head = document.getElementById("chatHead");
     el.assign = document.getElementById("chatAssign");
     el.info = document.getElementById("chatInfoPane");
+    var sb = document.getElementById("supBtn"); if (sb) sb.onclick = suppliersDialog;
     el.msgs = document.getElementById("chatMsgs");
     el.reply = document.getElementById("chatReply");
     el.note = document.getElementById("chatNote"); el.noteRem = document.getElementById("chatNoteRem");
@@ -463,6 +476,7 @@
       paintReply();
       return;
     }
+    el.msgs.classList.toggle("dark", t.channel !== "mail" && t.channel !== "site");
     var ci = chInfo(t.channel), av = avUrl(t), ini = (t.title || "?").trim().charAt(0).toUpperCase();
     el.head.innerHTML = '<button class="back" id="chatBack" title="К списку">←</button>' +
       '<div class="hava" style="' + avStyle(ci, av) + '">' + (av ? "" : esc(ini)) + "</div>" +
@@ -581,6 +595,21 @@
       if(!ctx){notify("Опишите, что нужно посчитать");return;}
       notify("КП сформировано → реестр КП (PDF можно перетащить в диалог)");
     };
+  }
+  function suppliersDialog() {
+    var list = [["ООО «Пожтехника»","zakaz@pozhteh.ru","огнетушители, знаки"],["ТД «Системы Безопасности»","order@sistemy-bez.ru","СПС, СОУЭ, АУП"],["ООО «СпецАвтоматика»","sale@specavtomatika.ru","АО, ВПВ, датчики"],["АО «Рубеж»","opt@rubezh.ru","приборы, извещатели"]];
+    var box = document.createElement("div");
+    box.style.cssText = "position:fixed;inset:0;background:rgba(10,20,40,.5);z-index:9999;display:flex;align-items:flex-start;justify-content:center;padding:60px 16px;overflow:auto";
+    box.innerHTML = '<div style="background:var(--card);border-radius:16px;max-width:440px;width:100%;padding:16px;box-shadow:0 24px 60px rgba(0,0,0,.3)">' +
+      '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px"><b style="font-size:1rem">Поставщики</b><button type="button" id="supClose" style="border:0;background:none;font-size:1.2rem;cursor:pointer;color:var(--muted)">✕</button></div>' +
+      '<p style="color:var(--muted);font-size:.8rem;margin:0 0 10px">Письмо для заказа оборудования</p>' +
+      list.map(function (s, i) { return '<div data-si="' + i + '" style="padding:10px;border:1px solid var(--line);border-radius:10px;margin-bottom:6px;cursor:pointer"><b style="font-size:.9rem">' + s[0] + '</b><br><small style="color:var(--muted)">' + s[1] + ' · ' + s[2] + '</small></div>'; }).join("") +
+      '</div>';
+    box.onclick = function (e) { if (e.target === box || e.target.id === "supClose") box.remove(); };
+    box.querySelectorAll("[data-si]").forEach(function (d) {
+      d.onclick = function () { box.remove(); var s = list[+d.dataset.si]; try { if (window.MPBT && MPBT.util && MPBT.util.toast) MPBT.util.toast("Письмо поставщику: " + s[0]); } catch (e) {} };
+    });
+    document.body.appendChild(box);
   }
   function renderInfo(t) {
     if (!el.info) return;
