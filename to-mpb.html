@@ -273,6 +273,15 @@ table.plgrid td{padding:5px 6px}
 .plobj:hover{border-color:var(--brand-2);background:var(--blue-l)}
 .plobj b{font-size:.82rem}.plobj small{color:var(--muted);font-size:.7rem}
 .plfoot{display:flex;gap:8px;margin-top:10px;justify-content:flex-end}
+.plmodes{display:flex;gap:6px;margin-bottom:10px}
+.plmode{border:1px solid var(--line);background:var(--surface-2);color:var(--muted);border-radius:18px;padding:5px 12px;font:inherit;font-size:.74rem;font-weight:700;cursor:pointer}
+.plmode.on{background:var(--brand-2);border-color:var(--brand-2);color:#fff}
+.plform{display:flex;flex-direction:column;gap:8px}
+.plform label{display:flex;flex-direction:column;gap:3px;font-size:.74rem;color:var(--muted);font-weight:600}
+.plform input{padding:8px 10px;border:1px solid var(--line);border-radius:10px;font:inherit;font-size:15px;background:var(--card);color:var(--ink)}
+.plmi[draggable]{cursor:grab}
+.plmi.dragging{opacity:.45;cursor:grabbing}
+td.pslot.over{outline:2px dashed var(--brand-2);outline-offset:-3px;background:var(--blue-l)!important}
 .tblwrap.plscroll{overflow-x:auto}
 @media(max-width:760px){
   table.plgrid{min-width:700px;display:table}
@@ -395,7 +404,7 @@ function migrate(d){
 var data={objects:[],specialists:[],nextId:1}, me=null, pins={}, accPin=false;
 var photos=[], photoOn=false;      // фото журнала ТО — только когда ТО в CRM (мост); в таблицу фото не пишутся
 function ls(k,v){try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v)}catch(e){return null}}
-var view=ls("mpb_to_view")||"plan", year=new Date().getFullYear();
+var view="plan", year=new Date().getFullYear();
 var TABS_BY_ROLE={admin:["plan","obj","acc","spec"],eng:["plan","obj","acc","spec"],spec:["plan"],acc:["acc"]};
 var fullYear=ls("mpb_to_full")==="1", selM=0;          // таблица: 3 месяца вокруг текущего или весь год; «Этот месяц»: выбранный месяц
 
@@ -1080,7 +1089,7 @@ function uniqSpecName(){var n=1,nm;do{nm="Новый специалист"+(n>1?
 
 /* ====== Загруженность: план специалиста на неделю (ТО + монтаж) ====== */
 var PLAN_SLOTS=5, PLAN_DN=["Пн","Вт","Ср","Чт","Пт"];
-var planWeek=mondayIso(new Date()), planPick={d:-1,s:-1,t:"to"};
+var planWeek=mondayIso(new Date()), planPick={d:-1,s:-1,t:"to",mode:"reg"};
 function p2n(n){return (n<10?"0":"")+n}
 function parseIso(s){var p=String(s).split("-");return new Date(+p[0],+p[1]-1,+p[2])}
 function mondayIso(d){var x=new Date(d);x.setHours(0,0,0,0);x.setDate(x.getDate()-((x.getDay()+6)%7));return x.getFullYear()+"-"+p2n(x.getMonth()+1)+"-"+p2n(x.getDate())}
@@ -1126,6 +1135,11 @@ function planToolbar(){
 }
 function planSlotHtml(di,si){
   var s=planWeekArr()[di][si];
+  if(s&&s.m){
+    return '<button class="plchip mont" data-pact="edit" data-d="'+di+'" data-s="'+si+'" title="Монтаж · '+esc(s.m.name)+' — '+esc(s.m.address||"")+'">'
+      +'<span class="plct">Монтаж</span><span class="plcn">'+esc(s.m.name)+'</span>'
+      +'<span class="plrm" data-pact="rm" data-d="'+di+'" data-s="'+si+'">✕</span></button>';
+  }
   if(s){var o=planObj(s.o);if(o){
     return '<button class="plchip '+s.t+'" data-pact="edit" data-d="'+di+'" data-s="'+si+'" title="'+esc(o.name)+' — '+esc(o.address)+'">'
       +'<span class="plct">'+(s.t==="to"?"ТО":"Монтаж")+'</span><span class="plcn">'+esc(o.name)+'</span>'
@@ -1139,20 +1153,20 @@ function renderPlan(){
   var h='<div class="mhead"><button class="ghost" data-pnav="-7">‹</button><b>'+planWeekLabel()+'</b><button class="ghost" data-pnav="7">›</button>'
     +'<button class="ghost sm" data-pnav="0">Сегодня</button>'
     +'<span class="mstat">'+esc(spec||"—")+' · до 5 визитов в день · Сб–Вс выходные</span></div>';
+  var verdict=c.free>=3?"можно дать монтаж":c.free>0?"почти без запаса":"загружена полностью";
   h+='<div class="chips mini">'
     +'<div class="chip">Загрузка недели<b>'+c.pct+'%</b></div>'
-    +'<div class="chip ok">Свободно слотов<b>'+c.free+'</b></div>'
+    +'<div class="chip '+(c.free>=3?"ok":c.free>0?"":"bad")+'">Свободно слотов · '+verdict+'<b>'+c.free+'</b></div>'
     +'<div class="chip">ТО на неделе<b>'+c.to+'</b></div>'
     +'<div class="chip '+(rem?"bad":"ok")+'">Осталось ТО в месяце<b>'+rem+'</b></div>'
     +'</div>';
-  h+='<div class="rules"><b>Вывод:</b> '+(c.free>=3?"свободно "+c.free+" сл. — можно дать монтаж":c.free>0?"свободно "+c.free+" сл. — почти без запаса":"неделя загружена полностью")
-    +' &nbsp;<span class="pill ok">ТО</span> обслуживание <span class="pill warn">Монтаж</span> монтажные работы</div>';
+  h+='<div class="legend"><span class="pill ok">ТО</span> обслуживание <span class="pill warn">Монтаж</span> монтажные работы · Сб–Вс выходные</div>';
   h+='<div class="tblwrap plscroll"><table class="plgrid"><thead><tr><th class="plrowl">Слот</th>';
   days.forEach(function(d){h+='<th>'+d.name+'<br><small>'+d.label+'</small></th>'});
   h+='</tr></thead><tbody>';
   for(var si=0;si<PLAN_SLOTS;si++){
     h+='<tr><th class="plrowl">'+(si+1)+'</th>';
-    for(var di=0;di<5;di++)h+='<td>'+planSlotHtml(di,si)+'</td>';
+    for(var di=0;di<5;di++)h+='<td class="pslot" data-pd="'+di+'" data-ps="'+si+'">'+planSlotHtml(di,si)+'</td>';
     h+='</tr>';
   }
   h+='<tr><th class="plrowl">Итог</th>';
@@ -1162,10 +1176,10 @@ function renderPlan(){
   }
   h+='</tr></tbody></table></div>';
   var ml=planMonthList(spec),m=now.getMonth()+1,yr=now.getFullYear();
-  h+='<h3 class="sec">ТО на месяц — осталось провести ('+ml.length+')</h3>';
+  h+='<h3 class="sec">ТО на месяц — осталось провести ('+ml.length+') <span style="font-weight:400;font-size:.8rem;color:var(--muted)">· перетащите карточку в нужный день недели</span></h3>';
   h+=ml.length?('<div class="plmonth">'+ml.map(function(o){
     var st=((o.years[yr]||{}).to||{})[m]==="no"?"bad":"warn";
-    return '<div class="plmi"><span class="pill '+st+'">'+(((o.years[yr]||{}).to||{})[m]==="no"?"не проведено":"без отметки")+'</span>'
+    return '<div class="plmi" draggable="true" data-pdrag="'+o.id+'"><span class="pill '+st+'">'+(((o.years[yr]||{}).to||{})[m]==="no"?"не проведено":"без отметки")+'</span>'
       +'<div class="plmn"><b>'+esc(o.name)+'</b><small>'+esc(o.address||"")+' · '+esc(o.period||"")+'</small></div>'
       +'<div class="placts"><button class="ghost sm" data-padd="'+o.id+'">+ в план</button><button class="ghost sm" data-pdone="'+o.id+'" title="Отметить проведено">✓</button></div></div>';
   }).join('')+'</div>'):'<div class="empty-msg">Все ТО этого месяца уже проведены ✓</div>';
@@ -1173,23 +1187,42 @@ function renderPlan(){
 }
 function openPlanPick(){
   var list=data.objects.slice().sort(function(a,b){return String(a.name).localeCompare(String(b.name),"ru")});
+  var mode=planPick.mode||"reg", pm=planPick.m||{}, isManual=planPick.t==="mont"&&mode==="manual";
   var ov=document.createElement("div");ov.className="plveil";ov.innerHTML=
     '<div class="plbox"><div class="plhead"><span>Визит · '+PLAN_DN[planPick.d]+' '+planWeekDays()[planPick.d].label+'</span><button class="tbtn clr" data-plx="x">✕</button></div>'
     +'<div class="pltypes"><button class="pltype'+(planPick.t==="to"?" on":"")+'" data-plt="to">ТО</button><button class="pltype'+(planPick.t==="mont"?" on":"")+'" data-plt="mont">Монтаж</button></div>'
-    +'<input class="plsearch" placeholder="Поиск объекта…">'
-    +'<div class="pllist">'+(list.length?list.map(function(o){return '<button class="plobj" data-plo="'+o.id+'"><b>'+esc(o.name)+'</b><small>'+esc(o.address||"—")+'</small></button>'}).join(""):'<div class="empty-msg">Нет объектов</div>')+'</div>'
-    +'<div class="plfoot"><button class="tbtn clr" data-plx="cancel">Отмена</button></div></div>';
+    +(planPick.t==="mont"?'<div class="plmodes"><button class="plmode'+(mode==="reg"?" on":"")+'" data-plm="reg">Из реестра</button><button class="plmode'+(mode==="manual"?" on":"")+'" data-plm="manual">Ввести вручную</button></div>':"")
+    +(isManual
+      ?'<div class="plform">'
+        +'<label>Наименование<input id="plmName" value="'+esc(pm.name||"")+'" placeholder="Например: монтаж АУП"></label>'
+        +'<label>Адрес<input id="plmAddr" value="'+esc(pm.address||"")+'" placeholder="Адрес объекта"></label>'
+        +'<label>Система<input id="plmSys" value="'+esc(pm.system||"")+'" placeholder="СПС.СОУЭ / АО / ВПВ / АУП"></label>'
+        +'<label>Номер ответственного<input id="plmPhone" value="'+esc(pm.phone||"")+'" placeholder="+7 …"></label>'
+        +'<label>Проект<input id="plmProj" value="'+esc(pm.project||"")+'" placeholder="Название или № проекта"></label>'
+        +'<div class="plfoot"><button class="tbtn clr" data-plx="cancel">Отмена</button><button class="primary" data-pladd="1">Добавить</button></div>'
+        +'</div>'
+      :'<input class="plsearch" placeholder="Поиск объекта…">'
+        +'<div class="pllist">'+(list.length?list.map(function(o){return '<button class="plobj" data-plo="'+o.id+'"><b>'+esc(o.name)+'</b><small>'+esc(o.address||"—")+'</small></button>'}).join(""):'<div class="empty-msg">Нет объектов</div>')+'</div>'
+        +'<div class="plfoot"><button class="tbtn clr" data-plx="cancel">Отмена</button></div>'
+    )
+    +'</div>';
   document.body.appendChild(ov);
   var s=ov.querySelector(".plsearch");
-  s.oninput=function(){var q=this.value.toLowerCase();ov.querySelectorAll(".plobj").forEach(function(b){var o=planObj(b.dataset.plo);b.style.display=(o&&(o.name+" "+o.address).toLowerCase().indexOf(q)>=0)?"":"none"})};
-  s.focus();
+  if(s){s.oninput=function(){var q=this.value.toLowerCase();ov.querySelectorAll(".plobj").forEach(function(b){var o=planObj(b.dataset.plo);b.style.display=(o&&(o.name+" "+o.address).toLowerCase().indexOf(q)>=0)?"":"none"})};s.focus()}
+  var nm=ov.querySelector("#plmName");if(nm)nm.focus();
   ov.addEventListener("click",function(e){
-    var t=e.target.closest("[data-plx],[data-plt],[data-plo]");
+    var t=e.target.closest("[data-plx],[data-plt],[data-plm],[data-plo],[data-pladd]");
     if(e.target===ov&&!t){ov.remove();return}
     if(!t)return;
     if(t.dataset.plx){ov.remove();return}
-    if(t.dataset.plt){planPick.t=t.dataset.plt;ov.remove();openPlanPick();return}
+    if(t.dataset.plt){planPick.t=t.dataset.plt;planPick.mode="reg";ov.remove();openPlanPick();return}
+    if(t.dataset.plm){planPick.mode=t.dataset.plm;ov.remove();openPlanPick();return}
     if(t.dataset.plo){planSet(planPick.d,planPick.s,{t:planPick.t,o:+t.dataset.plo});ov.remove();render();toast("Визит добавлен в план");return}
+    if(t.dataset.pladd){
+      var m={name:ov.querySelector("#plmName").value.trim(),address:ov.querySelector("#plmAddr").value.trim(),system:ov.querySelector("#plmSys").value.trim(),phone:ov.querySelector("#plmPhone").value.trim(),project:ov.querySelector("#plmProj").value.trim()};
+      if(!m.name){ov.querySelector("#plmName").focus();toast("Укажите наименование");return}
+      planSet(planPick.d,planPick.s,{t:"mont",m:m});ov.remove();render();toast("Монтаж добавлен в план");return;
+    }
   });
 }
 $("view").addEventListener("click",function(e){
@@ -1199,8 +1232,10 @@ $("view").addEventListener("click",function(e){
   if(t.dataset.pact){
     var di=+t.dataset.d,si=+t.dataset.s,act=t.dataset.pact;
     if(act==="rm"){planSet(di,si,null);render();toast("Визит убран из слота");return}
-    if(act==="add"){planPick={d:di,s:si,t:"to"};openPlanPick();return}
-    var ex=planWeekArr()[di][si];planPick={d:di,s:si,t:ex?ex.t:"to"};openPlanPick();return;
+    if(act==="add"){planPick={d:di,s:si,t:"to",mode:"reg"};openPlanPick();return}
+    var ex=planWeekArr()[di][si];
+    if(ex&&ex.m){planPick={d:di,s:si,t:"mont",mode:"manual",m:ex.m};openPlanPick();return}
+    planPick={d:di,s:si,t:ex?ex.t:"to",mode:"reg"};openPlanPick();return;
   }
   if(t.dataset.padd){
     var w=planWeekArr(),free=null;
@@ -1215,6 +1250,35 @@ $("view").addEventListener("click",function(e){
     y.to[m]="yes";op({k:"cell",id:o.id,year:yr,field:"to",m:m,v:"yes"});
     render();toast("ТО отмечено проведено");return;
   }
+});
+$("view").addEventListener("dragstart",function(e){
+  if(view!=="plan")return;
+  var t=e.target.closest("[data-pdrag]");if(!t)return;
+  e.dataTransfer.setData("text/plain",t.dataset.pdrag);
+  e.dataTransfer.effectAllowed="move";
+  try{t.classList.add("dragging")}catch(x){}
+});
+$("view").addEventListener("dragend",function(e){
+  var t=e.target.closest("[data-pdrag]");if(t)try{t.classList.remove("dragging")}catch(x){}
+});
+$("view").addEventListener("dragover",function(e){
+  if(view!=="plan")return;
+  var t=e.target.closest("[data-pd]");if(!t)return;
+  e.preventDefault();e.dataTransfer.dropEffect="move";
+  t.classList.add("over");
+});
+$("view").addEventListener("dragleave",function(e){
+  var t=e.target.closest("[data-pd]");if(t)try{t.classList.remove("over")}catch(x){}
+});
+$("view").addEventListener("drop",function(e){
+  if(view!=="plan")return;
+  var t=e.target.closest("[data-pd]");if(!t)return;
+  e.preventDefault();try{t.classList.remove("over")}catch(x){}
+  var id=e.dataTransfer.getData("text/plain");
+  if(!id)return;
+  var di=+t.dataset.pd,si=+t.dataset.ps;
+  planSet(di,si,{t:"to",o:+id});
+  render();toast("ТО добавлено в план · "+PLAN_DN[di]);
 });
 $("view").addEventListener("click",function(e){
   var t=e.target.closest("button")||e.target;
