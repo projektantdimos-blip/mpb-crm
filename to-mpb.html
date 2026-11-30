@@ -260,6 +260,8 @@ table.plgrid td{padding:5px 6px}
 .plload span{font-size:.66rem;color:var(--muted)}
 .plmonth{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .plmi{display:flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:11px;padding:7px 9px;background:var(--card)}
+.plmi[style*="--vc"]{border-left:4px solid var(--vc)}
+.vyzb{font-size:.62rem;font-weight:800;color:#fff;border-radius:7px;padding:2px 7px;flex:none;white-space:nowrap}
 .plmi .plmn{flex:1;min-width:0}
 .plmi .plmn b{display:block;font-size:.8rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .plmi .plmn small{display:block;color:var(--muted);font-size:.68rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -1142,10 +1144,11 @@ function planMonthList(spec){
     if(!planned(o,m))return false;
     return ((o.years[yr]||{}).to||{})[m]!=="yes";
   }).sort(function(a,b){
-    var va=((a.years[yr]||{}).to||{})[m]==="no"?0:1, vb=((b.years[yr]||{}).to||{})[m]==="no"?0:1;
+    var va=vyzOrder(a.vyz), vb=vyzOrder(b.vyz);
     return va-vb||String(a.name).localeCompare(String(b.name),"ru");
   });
 }
+function vyzOrder(v){var k=Object.keys(VYZ);var i=v?k.indexOf(v):-1;return i<0?99:i;}
 function planSet(di,si,val){planWeekArr()[di][si]=val;op({k:"planSet",spec:planSpec(),week:planWeek,day:di,slot:si,v:val})}
 function planToolbar(){
   var p=view==="plan";
@@ -1199,9 +1202,12 @@ function renderPlan(){
   h+='<h3 class="sec">ТО на месяц — осталось провести ('+ml.length+') <span style="font-weight:400;font-size:.8rem;color:var(--muted)">· перетащите карточку в нужный день недели</span></h3>';
   h+=ml.length?('<div class="plmonth">'+ml.map(function(o){
     var st=((o.years[yr]||{}).to||{})[m]==="no"?"bad":"warn";
-    return '<div class="plmi" draggable="true" data-pdrag="'+o.id+'"><span class="pill '+st+'">'+(((o.years[yr]||{}).to||{})[m]==="no"?"не проведено":"без отметки")+'</span>'
-      +'<div class="plmn"><b>'+esc(o.name)+'</b><small>'+esc(o.address||"")+' · '+esc(o.period||"")+'</small></div>'
-      +'<div class="placts"><button class="ghost sm" data-padd="'+o.id+'">+ в план</button><button class="ghost sm" data-pdone="'+o.id+'" title="Отметить проведено">✓</button></div></div>';
+    var vv=o.vyz||"", vc=VYZ[vv]?VYZ[vv].color:"", vn=VYZ[vv]?VYZ[vv].name:"";
+    return '<div class="plmi" draggable="true" data-pdrag="'+o.id+'"'+(vc?' style="--vc:'+vc+'"':'')+'>'+
+      '<span class="vyzb" style="background:'+(vc||"#8a94a1")+'" title="'+(vn?esc(vn):"без выезда")+'">'+(vv?"Выезд "+vv:"без выезда")+'</span>'+
+      '<span class="pill '+st+'">'+(((o.years[yr]||{}).to||{})[m]==="no"?"не проведено":"без отметки")+'</span>'+
+      '<div class="plmn"><b>'+esc(o.name)+'</b><small>'+(vn?esc(vn)+" · ":"")+esc(o.address||"")+' · '+esc(o.period||"")+'</small></div>'+
+      '<div class="placts"><button class="ghost sm" data-padd="'+o.id+'">+ в план</button><button class="ghost sm" data-pdone="'+o.id+'" title="Отметить проведено">✓</button></div></div>';
   }).join('')+'</div>'):'<div class="empty-msg">Все ТО этого месяца уже проведены ✓</div>';
   return h;
 }
