@@ -586,15 +586,7 @@
     if (!el.info) return;
     if (!t) { el.info.innerHTML = '<div class="chat-empty">Выберите диалог слева</div>'; return; }
     var ci = chInfo(t.channel), av = avUrl(t), ini = (t.title || "?").trim().charAt(0).toUpperCase(), name = t.title || t.peer;
-    if (window.MPBD && MPBD.render) {                              // боковая панель с вкладками: клиент / создать клиента / КП
-      el.info.innerHTML = '<button class="cp-close" id="cpClose">← К диалогу</button><div class="who"><div class="hava big" style="' + avStyle(ci, av) + '">' + (av ? "" : esc(ini)) + "</div><b>" + esc(name) + '</b><div class="sub">' + esc(t.peer) + '</div><span class="chat-pill" style="background:' + ci.color + '">' + esc(ci.label) + "</span></div>" +
-        '<div id="chatPanel"></div>' + aiInfoHtml();
-      document.getElementById("cpClose").onclick = function () { el.wrap.classList.remove("show-info"); };
-      bindAiInfo();
-      MPBD.render(document.getElementById("chatPanel"), t, name);
-      return;
-    }
-    el.info.innerHTML = '<div class="who"><div class="hava big" style="' + avStyle(ci, av) + '">' + (av ? "" : esc(ini)) + "</div><b>" + esc(name) + '</b><div class="sub">' + esc(t.peer) + '</div><span class="chat-pill" style="background:' + ci.color + '">' + esc(ci.label) + "</span></div>" +
+    el.info.innerHTML = '<button class="cp-close" id="cpClose">← К диалогу</button><div class="who"><div class="hava big" style="' + avStyle(ci, av) + '">' + (av ? "" : esc(ini)) + "</div><b>" + esc(name) + '</b><div class="sub">' + esc(t.peer) + '</div><span class="chat-pill" style="background:' + ci.color + '">' + esc(ci.label) + "</span></div>" +
       '<div><h6>Клиент</h6><div id="chatCl"><div class="chat-empty" style="padding:8px">Ищу в задачах и заявках…</div></div></div>' +
       '<div><h6>Быстрые действия</h6>' +
       '<a class="linkcard" id="qaKp">' + ic2("file") + "<span><b>Создать КП</b><small>по шаблону или с нуля</small></span></a>" +
@@ -604,6 +596,7 @@
     document.getElementById("qaKp").onclick = open("forThread");
     document.getElementById("qaNew").onclick = open("createClient");
     bindAiInfo();
+    var cp = document.getElementById("cpClose"); if (cp) cp.onclick = function () { el.wrap.classList.remove("show-info"); };
     var key = t.id; infoKey = key;
     if (window.MPBK && MPBK.summary) MPBK.summary(name, t.peer).then(function (r) {
       var box = document.getElementById("chatCl"); if (!box || infoKey !== key) return;
