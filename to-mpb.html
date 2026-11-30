@@ -68,6 +68,8 @@ select.st.sent{background:#e0a100;color:#fff}
 select.st.empty{background:#fff;color:#7d8896;border:1px dashed #9aa6b4}
 select.st.off{background:#eceff3;color:#8a94a1;border:1px solid #d6dde5}
 select.st.w{width:96px}
+select.vyzsel{appearance:none;-webkit-appearance:none;padding:5px 8px;border-radius:8px;border:1px solid var(--line);font:inherit;font-size:.8rem;font-weight:600;background:var(--card);color:var(--muted);max-width:185px}
+select.vyzsel.set{border-color:var(--vc);background:color-mix(in srgb,var(--vc) 14%,var(--card));color:var(--vc)}
 td.offc{background:repeating-linear-gradient(45deg,#f1f3f6,#f1f3f6 6px,#e9ecf0 6px,#e9ecf0 12px)!important}
 td.pair{min-width:215px}
 td.pair select.st{width:100px;font-size:.8rem}
@@ -241,6 +243,8 @@ table.plgrid td{padding:5px 6px}
 .plchip.to .plct{background:var(--ok)}
 .plchip.mont{background:var(--warn-l);border-color:transparent}
 .plchip.mont .plct{background:var(--warn)}
+.plchip.vyz{border-left:4px solid var(--vc);background:color-mix(in srgb,var(--vc) 13%,var(--card))}
+.plchip.vyz .plct{background:var(--vc)}
 .plchip:hover{border-color:var(--brand-2);box-shadow:var(--shadow-s)}
 .plchip .plrm{position:absolute;top:0;right:0;width:22px;height:22px;border:0;border-radius:0 0 0 7px;background:rgba(255,255,255,.72);color:var(--muted);font-size:.8rem;line-height:1;display:none;align-items:center;justify-content:center;cursor:pointer}
 .plchip:hover .plrm{display:flex}
@@ -781,13 +785,28 @@ function buildMapRoute(){
 }
 
 /* ====== Объекты ====== */
+var VYZ={
+  "1":{name:"Центр",color:"#d8453a"},
+  "2":{name:"Север",color:"#1f9d63"},
+  "3":{name:"Василеостровский",color:"#3a86d6"},
+  "4":{name:"Волково/Салова",color:"#d9822b"},
+  "5":{name:"Купчино/Московский",color:"#7c5cff"},
+  "6":{name:"Кировский",color:"#12b5a5"},
+  "7А":{name:"Восток: ст. Нева",color:"#8a6a4a"},
+  "7Б":{name:"Шушары + Пушкин",color:"#b0453f"}
+};
 function renderObj(){
   var list=filtered();
   var yn=function(k,o){return '<select data-o="'+k+'"><option></option>'+["Да","Нет"].map(function(p){return '<option'+(o[k]===p?" selected":"")+'>'+p+'</option>'}).join("")+'</select>'};
   var tx=function(k,o,w){return '<td><input type="text" data-o="'+k+'" value="'+esc(o[k])+'" style="min-width:'+(w||110)+'px"></td>'};
   var specOpts=function(o){return '<select data-o="spec"><option value=""></option>'+data.specialists.map(function(s){return '<option'+(o.spec===s.name?" selected":"")+'>'+esc(s.name)+'</option>'}).join("")+'</select>'};
+  var vyzSel=function(o){
+    var v=o.vyz||"", col=VYZ[v]?VYZ[v].color:"";
+    var opts=[["","—"]].concat(Object.keys(VYZ).map(function(k){return [k,k+" · "+VYZ[k].name]}));
+    return '<select data-o="vyz" class="vyzsel '+(v?"set":"")+'"'+(col?' style="--vc:'+col+'"':'')+'>'+opts.map(function(p){return '<option value="'+esc(p[0])+'"'+(p[0]===v?" selected":"")+'>'+esc(p[1])+'</option>'}).join("")+'</select>';
+  };
   var h='<div class="toolbar"><button class="primary" id="add">+ Добавить объект</button></div><p class="hint">Данные об объекте вводятся здесь один раз — «Контроль ТО» и «Бухгалтерия» берут их отсюда. Плановые месяцы считаются из «Периодичности» и «Первого месяца».</p>';
-  h+='<div class="tblwrap"><table><thead><tr><th class="n">№</th><th class="name">Заказчик</th><th>Адрес</th><th>Вид ТО</th><th>Договор</th><th>Подписан?</th><th>Периодичность</th><th>Первый месяц</th><th>Стоимость, ₽</th><th>Специалист</th><th>ФИО заказчика</th><th>Телефон заказчика</th><th>Шифр проекта</th><th>ППКП</th><th>Акт вх. контроля</th><th>Журнал</th><th>Инструкция и схема</th><th>Примечание</th><th></th></tr></thead><tbody>';
+  h+='<div class="tblwrap"><table><thead><tr><th class="n">№</th><th class="name">Заказчик</th><th>Адрес</th><th>Вид ТО</th><th>Договор</th><th>Подписан?</th><th>Периодичность</th><th>Первый месяц</th><th>Стоимость, ₽</th><th>Специалист</th><th>Выезд</th><th>ФИО заказчика</th><th>Телефон заказчика</th><th>Шифр проекта</th><th>ППКП</th><th>Акт вх. контроля</th><th>Журнал</th><th>Инструкция и схема</th><th>Примечание</th><th></th></tr></thead><tbody>';
   list.forEach(function(o,i){
     h+='<tr data-id="'+o.id+'"><td class="n">'+(i+1)+'</td><td class="name"><input type="text" data-o="name" value="'+esc(o.name)+'"></td>'
      +tx("address",o,220)
@@ -797,7 +816,7 @@ function renderObj(){
      +'<td><select data-o="period">'+["Месяц","Квартал","Полугодие","Год"].map(function(p){return '<option'+(o.period===p?" selected":"")+'>'+p+'</option>'}).join("")+'</select></td>'
      +'<td><select data-o="first">'+MFULL.map(function(p,j){return '<option value="'+(j+1)+'"'+(o.first===j+1?" selected":"")+'>'+p+'</option>'}).join("")+'</select></td>'
      +'<td><input type="number" data-o="cost" value="'+(o.cost||"")+'" style="width:100px"></td>'
-     +'<td>'+specOpts(o)+'</td><td><input type="text" data-oc="name" value="'+esc(clientNameOf(o))+'" placeholder="Имя" style="min-width:150px"></td><td><input type="tel" data-oc="phone" value="'+esc(clientPhoneOf(o))+'" placeholder="+7 …" style="min-width:130px"></td>'+tx("code",o,160)+tx("ppkp",o,90)
+     +'<td>'+specOpts(o)+'</td><td>'+vyzSel(o)+'</td><td><input type="text" data-oc="name" value="'+esc(clientNameOf(o))+'" placeholder="Имя" style="min-width:150px"></td><td><input type="tel" data-oc="phone" value="'+esc(clientPhoneOf(o))+'" placeholder="+7 …" style="min-width:130px"></td>'+tx("code",o,160)+tx("ppkp",o,90)
      +'<td>'+yn("entry",o)+'</td><td>'+yn("journal",o)+'</td><td>'+yn("instr",o)+'</td>'+tx("note",o,200)
      +'<td><button class="danger" data-del="1">Удалить</button></td></tr>';
   });
@@ -1141,7 +1160,8 @@ function planSlotHtml(di,si){
       +'<span class="plrm" data-pact="rm" data-d="'+di+'" data-s="'+si+'">✕</span></button>';
   }
   if(s){var o=planObj(s.o);if(o){
-    return '<button class="plchip '+s.t+'" data-pact="edit" data-d="'+di+'" data-s="'+si+'" title="'+esc(o.name)+' — '+esc(o.address)+'">'
+    var vc=(s.t==="to"&&o.vyz&&VYZ[o.vyz])?VYZ[o.vyz].color:"";
+    return '<button class="plchip '+s.t+(vc?" vyz":"")+'"'+(vc?' style="--vc:'+vc+'"':'')+' data-pact="edit" data-d="'+di+'" data-s="'+si+'" title="'+esc(o.name)+' — '+esc(o.address)+(vc?" · выезд "+o.vyz:"")+'">'
       +'<span class="plct">'+(s.t==="to"?"ТО":"Монтаж")+'</span><span class="plcn">'+esc(o.name)+'</span>'
       +'<span class="plrm" data-pact="rm" data-d="'+di+'" data-s="'+si+'">✕</span></button>';
   }}
@@ -1363,6 +1383,7 @@ $("view").addEventListener("change",function(e){
     var v=t.value,k=t.dataset.o;
     o[k]=(k==="cost"||k==="first")?Number(v)||0:v;op({k:"obj",id:o.id,f:k,v:o[k]});
     if(k==="period"||k==="first")render();
+    if(k==="vyz"){var col=VYZ[v]?VYZ[v].color:"";t.classList.toggle("set",!!col);t.style.setProperty("--vc",col||"");}
   }
 });
 document.addEventListener("click",function(e){if(e.target.closest("[data-close-drawer]"))closeObjDrawer()});

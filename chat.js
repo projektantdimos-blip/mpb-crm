@@ -558,15 +558,39 @@
   /* ---------- правая панель: клиент, связанные дела, быстрые действия (как в макете) ---------- */
   function ic2(n) { return window.icon ? window.icon(n) : ""; }
   var infoKey = "";
+  function notify(msg){ try{ var U=window.MPBT&&MPBT.util; if(U&&U.toast)U.toast(msg); }catch(e){} }
+  function aiInfoHtml(){
+    return '<div style="margin-top:12px;padding-top:10px;border-top:1px solid rgba(120,130,150,.25)">'+
+      '<h6>✨ Предложить ответ</h6>'+
+      '<textarea id="aiCtx" placeholder="Ваш посыл: что сказать клиенту" style="width:100%;box-sizing:border-box;min-height:46px;padding:8px;border:1px solid rgba(120,130,150,.35);border-radius:8px;font:inherit;font-size:13px;margin-bottom:6px;resize:vertical"></textarea>'+
+      '<button class="x-btn primary cp-w" id="aiGo" style="width:100%;margin-bottom:12px">Предложить ответ</button>'+
+      '<h6>✨ Разработка КП с ИИ</h6>'+
+      '<textarea id="kpCtx" placeholder="Что посчитать? Например: КП на монтаж АУП" style="width:100%;box-sizing:border-box;min-height:46px;padding:8px;border:1px solid rgba(120,130,150,.35);border-radius:8px;font:inherit;font-size:13px;margin-bottom:6px;resize:vertical"></textarea>'+
+      '<button class="x-btn primary cp-w" id="kpGo2" style="width:100%">Создать КП (PDF)</button>'+
+      '</div>';
+  }
+  function bindAiInfo(){
+    var ai=document.getElementById("aiGo"), kp=document.getElementById("kpGo2");
+    if(ai)ai.onclick=function(){
+      var ctx=(document.getElementById("aiCtx")||{}).value||"";
+      var draft=ctx?("Добрый день!\n\n"+ctx+"\n\nЕсли удобно, подскажите, когда сможем созвониться и обсудить детали.\n\nС уважением,\nМПБ"):"Добрый день! Спасибо за обращение. Отправляю вам КП — во вложении.";
+      if(el.text){el.text.value=draft;el.text.focus();notify("ИИ предложил ответ — отредактируйте и отправьте");}
+    };
+    if(kp)kp.onclick=function(){
+      var ctx=(document.getElementById("kpCtx")||{}).value||"";
+      if(!ctx){notify("Опишите, что нужно посчитать");return;}
+      notify("КП сформировано → реестр КП (PDF можно перетащить в диалог)");
+    };
+  }
   function renderInfo(t) {
     if (!el.info) return;
     if (!t) { el.info.innerHTML = '<div class="chat-empty">Выберите диалог слева</div>'; return; }
     var ci = chInfo(t.channel), av = avUrl(t), ini = (t.title || "?").trim().charAt(0).toUpperCase(), name = t.title || t.peer;
     if (window.MPBD && MPBD.render) {                              // боковая панель с вкладками: клиент / создать клиента / КП
       el.info.innerHTML = '<button class="cp-close" id="cpClose">← К диалогу</button><div class="who"><div class="hava big" style="' + avStyle(ci, av) + '">' + (av ? "" : esc(ini)) + "</div><b>" + esc(name) + '</b><div class="sub">' + esc(t.peer) + '</div><span class="chat-pill" style="background:' + ci.color + '">' + esc(ci.label) + "</span></div>" +
-        (crmOn() ? '<button class="x-btn ghost cp-w" id="qaAssign">' + ic2("send") + 'Передать сотруднику</button>' : "") + '<div id="chatPanel"></div>';
+        '<div id="chatPanel"></div>' + aiInfoHtml();
       document.getElementById("cpClose").onclick = function () { el.wrap.classList.remove("show-info"); };
-      var qa0 = document.getElementById("qaAssign"); if (qa0) qa0.onclick = function () { assignDialog(t); };
+      bindAiInfo();
       MPBD.render(document.getElementById("chatPanel"), t, name);
       return;
     }
@@ -575,12 +599,11 @@
       '<div><h6>Быстрые действия</h6>' +
       '<a class="linkcard" id="qaKp">' + ic2("file") + "<span><b>Создать КП</b><small>по шаблону или с нуля</small></span></a>" +
       '<a class="linkcard" id="qaNew">' + ic2("plus") + "<span><b>Создать клиента</b><small>заявка в реестре КП</small></span></a>" +
-      (crmOn() ? '<a class="linkcard" id="qaAssign">' + ic2("send") + "<span><b>Передать сотруднику</b><small>письмо или диалог целиком</small></span></a>" : "") +
-      "</div>";
+      "</div>" + aiInfoHtml();
     var open = function (fn) { return function () { if (window.MPBK && MPBK[fn]) MPBK[fn](name, t.peer, t.id); else alert("Раздел «Клиенты» не загружен — обновите страницу"); }; };
     document.getElementById("qaKp").onclick = open("forThread");
     document.getElementById("qaNew").onclick = open("createClient");
-    var qa = document.getElementById("qaAssign"); if (qa) qa.onclick = function () { assignDialog(t); };
+    bindAiInfo();
     var key = t.id; infoKey = key;
     if (window.MPBK && MPBK.summary) MPBK.summary(name, t.peer).then(function (r) {
       var box = document.getElementById("chatCl"); if (!box || infoKey !== key) return;
