@@ -583,32 +583,62 @@
       '<button class="x-btn primary cp-w" id="kpGo2" style="width:100%">Создать КП (PDF)</button>'+
       '</div>';
   }
-  function bindAiInfo(){
+  function bindAiInfo(t){
     var ai=document.getElementById("aiGo"), kp=document.getElementById("kpGo2");
     if(ai)ai.onclick=function(){
       var ctx=(document.getElementById("aiCtx")||{}).value||"";
-      var draft=ctx?("Добрый день!\n\n"+ctx+"\n\nЕсли удобно, подскажите, когда сможем созвониться и обсудить детали.\n\nС уважением,\nМПБ"):"Добрый день! Спасибо за обращение. Отправляю вам КП — во вложении.";
-      if(el.text){el.text.value=draft;el.text.focus();notify("ИИ предложил ответ — отредактируйте и отправьте");}
+      if(!window.MPBC||!MPBC.call){notify("Нет связи с мостом — обновите страницу");return;}
+      var old=ai.textContent; ai.disabled=true; ai.textContent="Генерирую…";
+      MPBC.call("/ai/thread/"+encodeURIComponent(t.id)+"/draft",{method:"POST",body:{hint:ctx,who:""}})
+        .then(function(r){ if(el.text){el.text.value=(r&&r.text)||""; el.text.focus();} notify("ИИ предложил ответ — отредактируйте и отправьте"); })
+        .catch(function(e){ notify("ИИ: "+e); })
+        .then(function(){ ai.disabled=false; ai.textContent=old; });
     };
     if(kp)kp.onclick=function(){
       var ctx=(document.getElementById("kpCtx")||{}).value||"";
       if(!ctx){notify("Опишите, что нужно посчитать");return;}
-      notify("КП сформировано → реестр КП (PDF можно перетащить в диалог)");
+      notify("КП: откройте «Команда → Разработка КП» — ИИ соберёт КП и пришлёт Word + PDF");
     };
   }
+  function suppliersGet() {
+    try { var a = JSON.parse(localStorage.getItem("mpb_suppliers") || "[]"); if (Array.isArray(a) && a.length) return a; } catch (e) {}
+    return [["ООО «Пожтехника»", "zakaz@pozhteh.ru", "огнетушители, знаки"], ["ТД «Системы Безопасности»", "order@sistemy-bez.ru", "СПС, СОУЭ, АУП"], ["ООО «СпецАвтоматика»", "sale@specavtomatika.ru", "АО, ВПВ, датчики"], ["АО «Рубеж»", "opt@rubezh.ru", "приборы, извещатели"]];
+  }
+  function suppliersSave(a) { try { localStorage.setItem("mpb_suppliers", JSON.stringify(a)); } catch (e) {} }
   function suppliersDialog() {
-    var list = [["ООО «Пожтехника»","zakaz@pozhteh.ru","огнетушители, знаки"],["ТД «Системы Безопасности»","order@sistemy-bez.ru","СПС, СОУЭ, АУП"],["ООО «СпецАвтоматика»","sale@specavtomatika.ru","АО, ВПВ, датчики"],["АО «Рубеж»","opt@rubezh.ru","приборы, извещатели"]];
+    var list = suppliersGet();
     var box = document.createElement("div");
     box.style.cssText = "position:fixed;inset:0;background:rgba(10,20,40,.5);z-index:9999;display:flex;align-items:flex-start;justify-content:center;padding:60px 16px;overflow:auto";
-    box.innerHTML = '<div style="background:var(--card);border-radius:16px;max-width:440px;width:100%;padding:16px;box-shadow:0 24px 60px rgba(0,0,0,.3)">' +
+    box.innerHTML = '<div style="background:var(--card);border-radius:16px;max-width:470px;width:100%;padding:16px;box-shadow:0 24px 60px rgba(0,0,0,.3)">' +
       '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px"><b style="font-size:1rem">Поставщики</b><button type="button" id="supClose" style="border:0;background:none;font-size:1.2rem;cursor:pointer;color:var(--muted)">✕</button></div>' +
-      '<p style="color:var(--muted);font-size:.8rem;margin:0 0 10px">Письмо для заказа оборудования</p>' +
-      list.map(function (s, i) { return '<div data-si="' + i + '" style="padding:10px;border:1px solid var(--line);border-radius:10px;margin-bottom:6px;cursor:pointer"><b style="font-size:.9rem">' + s[0] + '</b><br><small style="color:var(--muted)">' + s[1] + ' · ' + s[2] + '</small></div>'; }).join("") +
-      '</div>';
+      '<div id="supList"></div>' +
+      '<div style="border-top:1px solid var(--line);margin-top:10px;padding-top:10px">' +
+      '<div style="font-weight:700;font-size:.85rem;margin-bottom:6px">Добавить поставщика</div>' +
+      '<input id="supName" placeholder="Наименование организации" style="width:100%;box-sizing:border-box;padding:8px;border:1px solid var(--line);border-radius:8px;margin-bottom:6px;font:inherit">' +
+      '<input id="supMail" placeholder="E-mail для заказа" style="width:100%;box-sizing:border-box;padding:8px;border:1px solid var(--line);border-radius:8px;margin-bottom:6px;font:inherit">' +
+      '<input id="supWhat" placeholder="Что поставляет (необязательно)" style="width:100%;box-sizing:border-box;padding:8px;border:1px solid var(--line);border-radius:8px;margin-bottom:8px;font:inherit">' +
+      '<button type="button" id="supAdd" style="width:100%;padding:9px;border:0;border-radius:9px;background:var(--blue);color:#fff;font:inherit;font-weight:700;cursor:pointer">Добавить</button>' +
+      '</div></div>';
+    function paint() {
+      var l = box.querySelector("#supList");
+      l.innerHTML = list.map(function (s, i) {
+        return '<div style="display:flex;align-items:center;gap:8px;padding:9px 10px;border:1px solid var(--line);border-radius:10px;margin-bottom:6px">' +
+          '<div style="flex:1;min-width:0"><b style="font-size:.88rem">' + s[0] + '</b><br><small style="color:var(--muted)">' + s[1] + (s[2] ? ' · ' + s[2] : '') + '</small></div>' +
+          '<button type="button" data-del="' + i + '" style="border:0;background:none;color:var(--bad);font-size:1.1rem;cursor:pointer">✕</button></div>';
+      }).join("") || '<div style="color:var(--muted);font-size:.85rem">Пока нет поставщиков</div>';
+      l.querySelectorAll("[data-del]").forEach(function (b) { b.onclick = function () { list.splice(+b.dataset.del, 1); suppliersSave(list); paint(); }; });
+    }
+    paint();
     box.onclick = function (e) { if (e.target === box || e.target.id === "supClose") box.remove(); };
-    box.querySelectorAll("[data-si]").forEach(function (d) {
-      d.onclick = function () { box.remove(); var s = list[+d.dataset.si]; try { if (window.MPBT && MPBT.util && MPBT.util.toast) MPBT.util.toast("Письмо поставщику: " + s[0]); } catch (e) {} };
-    });
+    box.querySelector("#supAdd").onclick = function () {
+      var nm = box.querySelector("#supName").value.trim();
+      if (!nm) { box.querySelector("#supName").focus(); return; }
+      list.push([nm, box.querySelector("#supMail").value.trim() || "—", box.querySelector("#supWhat").value.trim()]);
+      suppliersSave(list);
+      box.querySelector("#supName").value = ""; box.querySelector("#supMail").value = ""; box.querySelector("#supWhat").value = "";
+      paint();
+      try { if (window.MPBT && MPBT.util && MPBT.util.toast) MPBT.util.toast("Поставщик добавлен: " + nm); } catch (e) {}
+    };
     document.body.appendChild(box);
   }
   function renderInfo(t) {
@@ -624,7 +654,7 @@
     var open = function (fn) { return function () { if (window.MPBK && MPBK[fn]) MPBK[fn](name, t.peer, t.id); else alert("Раздел «Клиенты» не загружен — обновите страницу"); }; };
     document.getElementById("qaKp").onclick = open("forThread");
     document.getElementById("qaNew").onclick = open("createClient");
-    bindAiInfo();
+    bindAiInfo(t);
     var cp = document.getElementById("cpClose"); if (cp) cp.onclick = function () { el.wrap.classList.remove("show-info"); };
     var key = t.id; infoKey = key;
     if (window.MPBK && MPBK.summary) MPBK.summary(name, t.peer).then(function (r) {
