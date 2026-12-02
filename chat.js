@@ -580,7 +580,7 @@
       '<button class="x-btn primary cp-w" id="aiGo" style="width:100%;margin-bottom:12px">Предложить ответ</button>'+
       '<h6>✨ Разработка КП с ИИ</h6>'+
       '<textarea id="kpCtx" placeholder="Что посчитать? Например: КП на монтаж АУП" style="width:100%;box-sizing:border-box;min-height:46px;padding:8px;border:1px solid rgba(120,130,150,.35);border-radius:8px;font:inherit;font-size:13px;margin-bottom:6px;resize:vertical"></textarea>'+
-      '<button class="x-btn primary cp-w" id="kpGo2" style="width:100%">Создать КП (PDF)</button>'+
+      '<button class="x-btn primary cp-w" id="kpGo2" style="width:100%">Собрать КП (Word + PDF)</button>'+
       '</div>';
   }
   function bindAiInfo(t){
@@ -597,8 +597,42 @@
     if(kp)kp.onclick=function(){
       var ctx=(document.getElementById("kpCtx")||{}).value||"";
       if(!ctx){notify("Опишите, что нужно посчитать");return;}
-      notify("КП: откройте «Команда → Разработка КП» — ИИ соберёт КП и пришлёт Word + PDF");
+      if(!window.MPBP || !MPBP.kpDraft){notify("Модуль КП не загружен — обновите страницу");return;}
+      var kc=window.__kpc; if(!kc){notify("Конструктор КП не загружен — обновите страницу");return;}
+      var old=kp.textContent; kp.disabled=true; kp.textContent="Собираю КП…";
+      MPBP.kpDraft(ctx).then(function(k){
+        if(!k || k.error){ notify((k&&k.error)||"ИИ не собрал КП"); return; }
+        if(k.empty){ notify("ИИ не понял, какие услуги включить"); return; }
+        if(!k.ok){ notify("Не хватает: "+((k.missing||[]).slice(0,4).join("; "))); return; }
+        return Promise.all([kc.pdf(k.saved), kc.docx(k.saved)]).then(function(fs){ kpOut(t,k,fs); notify("КП собрано — Word и PDF готовы"); });
+      }).catch(function(e){ notify("КП: "+e); })
+        .then(function(){ kp.disabled=false; kp.textContent=old; });
     };
+  }
+  function b64(blob){ return new Promise(function(ok,bad){ var r=new FileReader(); r.onload=function(){ ok(String(r.result).split(",")[1]); }; r.onerror=bad; r.readAsDataURL(blob); }); }
+  function kpOut(t,k,fs){
+    var host=document.getElementById("kpGo2"); if(!host) return;
+    var box=document.getElementById("kpOut");
+    if(!box){ box=document.createElement("div"); box.id="kpOut"; host.parentNode.insertBefore(box, host.nextSibling); }
+    var isPdf=function(f){ return /pdf/i.test(f.blob.type||"")||/\.pdf$/i.test(f.name); };
+    var html='<div style="margin:8px 0 4px;font-size:.8rem;color:var(--muted)">КП № '+esc(String(k.saved.num||"—"))+' · '+Math.round(k.total||0).toLocaleString("ru-RU")+' ₽</div>';
+    html+=fs.map(function(f,i){
+      var url=URL.createObjectURL(f.blob), pdf=isPdf(f);
+      return '<div style="display:flex;align-items:center;gap:8px;padding:7px 9px;border:1px solid var(--line);border-radius:9px;margin-bottom:5px">'+
+        '<span style="font-weight:700;font-size:.7rem;color:#fff;background:'+(pdf?"#d64545":"#2b6cb0")+';border-radius:5px;padding:2px 6px">'+(pdf?"PDF":"DOC")+'</span>'+
+        '<span style="flex:1;min-width:0;font-size:.8rem;overflow:hidden;text-overflow:ellipsis">'+esc(f.name)+'</span>'+
+        '<a href="'+url+'" download="'+esc(f.name)+'" style="color:var(--blue);font-size:.8rem">Скачать</a>'+
+        '<button type="button" data-ks="'+i+'" style="border:0;border-radius:7px;background:var(--blue);color:#fff;font-size:.78rem;font-weight:700;padding:4px 8px;cursor:pointer">Отправить</button></div>';
+    }).join("");
+    box.innerHTML=html;
+    box.querySelectorAll("[data-ks]").forEach(function(b){
+      b.onclick=function(){
+        var f=fs[+b.dataset.ks]; b.disabled=true;
+        b64(f.blob).then(function(data){ return window.__chatSendFile(t.id, k.text||"", f.name, data, f.blob.type||"application/pdf"); })
+          .then(function(){ notify("Отправлено: "+f.name); })
+          .catch(function(e){ b.disabled=false; notify("Не отправлено: "+e); });
+      };
+    });
   }
   function suppliersGet() {
     try { var a = JSON.parse(localStorage.getItem("mpb_suppliers") || "[]"); if (Array.isArray(a) && a.length) return a; } catch (e) {}
