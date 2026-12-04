@@ -588,7 +588,7 @@ function renderList(){
     return '<button class="tab '+(listFilter.person===p?"active":"")+'" data-person="'+esc(p)+'">'+esc(p)+'</button>';
   }).join("");
 
-  var viewToggle = '<div class="viewtoggle"><button data-view="work" class="' + (listFilter.view==="work"?"active":"") + '">Рабочая карточка</button>'
+  var viewToggle = '<div class="viewtoggle">'
     + '<button data-view="list" class="'+(listFilter.view==="list"?"active":"")+'">'+icon("list")+' Список</button>'
     + '<button data-view="board" class="'+(listFilter.view==="board"?"active":"")+'">'+icon("users")+' По исполнителям</button>'
     + '</div>';
@@ -1087,10 +1087,10 @@ function renderList(selectedRow){
 
   var viewToggle = '<div class="viewtoggle">'
     + '<button data-view="table" class="' + (listFilter.view==="table"?"active":"") + '">'+icon("list")+' Таблица</button>'
-    + '<button data-view="cards" class="' + (listFilter.view==="cards"?"active":"") + '">'+icon("layers")+' Карточки</button>'
+    + '<button data-view="work" class="' + (listFilter.view==="work"?"active":"") + '">'+icon("list")+' Список</button>'
     + '</div>';
 
-  var bodyHtml = listFilter.view === "table" ? kpTableHtml(items) : kpCardsHtml(items);
+  var bodyHtml = listFilter.view === "table" ? kpTableHtml(items) : "";
 
   var selected = items.find(function(x){ return x.l.row === selectedRow; }) || items[0];
   if (listFilter.view === "work") {
@@ -1143,22 +1143,6 @@ function renderList(selectedRow){
   wireListInteractions();
 }
 
-function kpCardsHtml(items){
-  if (!items.length) return '<div style="color:var(--muted);text-align:center;padding:40px 0">Нет заявок под текущий фильтр</div>';
-  var cards = items.map(function(x){
-    var l=x.l, c=x.c;
-    return '<div class="lead-card' + (c.overdue?' overdue':'') + '" data-row="' + l.row + '">'
-      + '<div class="row1"><div class="name">№' + (l.row - 1) + ' · ' + esc(l.customer) + '</div><div class="amount">' + money(l.amount) + '</div></div>'
-      + '<div class="meta">' + esc(l.object) + '</div>'
-      + '<div class="badges">'
-      + '<span class="badge ' + statusClass(l.status) + '">' + esc(l.status) + '</span>'
-      + '<span class="badge funnel">' + esc(l.funnel) + '</span>'
-      + '<span class="badge ' + (c.overdue?'days-bad':'days-ok') + '">Без контакта: ' + c.days + ' дн.</span>'
-      + '</div></div>';
-  }).join("");
-  return '<div class="list">' + cards + '</div>';
-}
-
 function kpTableHtml(items){
   var head = '<tr><th>№</th><th>Заказчик</th><th>Объект</th><th>Воронка</th><th>Сумма КП</th><th>Статус</th><th>Дн. без контакта</th><th>Кто выставил</th><th></th></tr>';
   var rows = items.map(function(x){
@@ -1180,14 +1164,12 @@ function kpTableHtml(items){
 }
 
 function wireListInteractions(){
-  document.querySelectorAll("#kpreg-app .lead-card").forEach(function(el){
-    el.onclick = function(){ location.hash = "#/kpreg/lead/" + el.dataset.row; };
-  });
-  document.querySelectorAll("#kpreg-app td.cust").forEach(function(el){
-    el.onclick = function(){ location.hash = "#/kpreg/lead/" + el.dataset.row; };
-  });
-  document.querySelectorAll("#kpreg-app .editOpen").forEach(function(el){
-    el.onclick = function(){ location.hash = "#/kpreg/lead/" + el.dataset.row; };
+  document.querySelectorAll("#kpreg-app td.cust, #kpreg-app .editOpen").forEach(function(el){
+    el.onclick = function(){
+      listFilter.view = "work";
+      renderList(+el.dataset.row);
+      document.getElementById("kp-work-detail").scrollIntoView({block:"start"});
+    };
   });
   document.querySelectorAll("#kpreg-app .statusSel").forEach(function(el){
     el.onchange = function(){
@@ -1224,7 +1206,8 @@ function showIssuedQuote(app, lead) {
   }).catch(function(){});
 }
 function renderDetail(lead, isNew, panel){
-  if (!panel && !isNew && listFilter.view === "work") {
+  if (!panel && !isNew) {
+    listFilter.view = "work";
     listFilter.scope = computeLead(lead).archived ? "archive" : "active";
     if (listFilter.funnel !== lead.funnel) listFilter.funnel = "Все";
     return renderList(lead.row);
