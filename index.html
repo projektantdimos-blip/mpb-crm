@@ -309,7 +309,18 @@ textarea{resize:vertical;min-height:64px}
 #kpreg-app .kp-choice.kp-overdue .kp-age{color:white;font-weight:700}
 #kpreg-app .kp-choice[aria-pressed=true]{box-shadow:inset 4px 0 var(--blue)}
 .kp-queue{max-height:calc(100dvh - 40px);overflow-y:auto;overscroll-behavior:contain}
-#kp-work-detail{scroll-margin-top:12px}
+#kp-work-detail{scroll-margin-top:12px;min-width:0;display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:12px;align-items:start}
+#kpreg-app .kp-work{grid-template-columns:minmax(170px,22%) minmax(0,1fr)}
+#kp-work-detail .kp-contact{grid-column:1/-1;margin-bottom:0}
+.kp-passport,.kp-mail-head{display:flex;align-items:center;gap:12px;flex-wrap:wrap;justify-content:space-between}
+#kp-work-detail .kp-passport h2,#kp-work-detail .kp-mail-head h2{margin:0}
+.kp-actions-col,.kp-mail-col{min-width:0}.kp-actions-col .kp-services{overflow-wrap:anywhere}
+#kp-work-detail .kp-issued p:last-child{padding:10px;background:var(--blue-l);border-radius:8px;margin-bottom:0}
+#kp-work-detail .kp-mail-head{margin-bottom:14px}
+#kp-work-detail .kp-actions-col .row2,#kp-work-detail .kp-actions-col .row3{grid-template-columns:minmax(0,1fr)}
+#kp-work-detail .kp-mail input[type=file]{width:100%;min-width:0}
+@media(max-width:1050px){#kp-work-detail{grid-template-columns:minmax(0,1fr)}.kp-actions-col{grid-row:3}.kp-mail-col{display:contents}.kp-contact-log{grid-row:4}}
+@media(max-width:800px){#kpreg-app .kp-work{grid-template-columns:minmax(0,1fr)}}
 .chat-next,.chat-next label{display:grid;gap:6px}.chat-next{gap:9px}.chat-next [hidden]{display:none}.chat-next :is(input,textarea,select){min-width:0;width:100%;padding:7px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);font:inherit}
 .kp-mail .mail-feed{max-height:320px;overflow:auto;display:flex;flex-direction:column;gap:8px;margin:12px 0}
 .kp-mail .mail-message{align-self:flex-start;background:var(--surface-2);border:1px solid var(--line);border-radius:12px;padding:10px 14px;max-width:90%;overflow-wrap:anywhere}
@@ -1148,7 +1159,7 @@ function renderList(selectedRow){
 
 function showIssuedQuote(app, lead) {
   var card = document.createElement("section");
-  card.className = "card";
+  card.className = "card kp-issued";
   app.appendChild(card);
   function paint(model) {
     card.innerHTML = '<h2>КП № '+esc(model.num)+' от '+esc(model.date)+'</h2><table class="kp-services"><thead><tr><th>Услуга</th><th>Стоимость</th></tr></thead><tbody>'
@@ -1177,7 +1188,7 @@ function renderDetail(lead, isNew, panel){
   var l = lead || { row:null, date:todayISO(), customer:"", contact:"", phoneEmail:"", funnel:FUNNEL_SOURCES[0],
     object:"", essence:"", amount:0, status:STATUS_NAMES[0], lastContact:"", owner:"", comment:"" };
 
-  var contact = '<div class="card"><h2>'+esc(l.customer)+'</h2><strong>'+esc(l.contact || "Контактное лицо не указано")+'</strong><p>'+esc(l.phoneEmail || "Телефон или почта не указаны")+'</p>'+esc(l.object)+'</div>';
+  var contact = '<div class="card kp-contact"><div class="kp-passport"><h2>'+esc(l.customer)+'</h2><strong>'+esc(l.contact || "Контактное лицо не указано")+'</strong><span>'+esc(l.phoneEmail || "Телефон или почта не указаны")+'</span><span>'+esc(l.object)+'</span></div></div>';
   app.innerHTML = (panel ? contact : header(true)) + '<div class="'+(panel ? '' : 'wrap2')+'"><div class="card">'
     + '<h2>Следующее действие</h2><div class="row2"><label class="field"><span class="lbl">Что сделать</span><input type="text" id="k_nextAction" value="'+esc(l.nextAction || "")+'"></label><label class="field"><span class="lbl">Срок</span><input type="date" id="k_nextActionDate" value="'+esc(l.nextActionDate || "")+'"></label></div>'
     + '<label class="field"><span class="lbl">Комментарий</span><textarea id="k_comment">'+esc(l.comment)+'</textarea></label>'
@@ -1230,8 +1241,9 @@ function renderDetail(lead, isNew, panel){
     section.innerHTML = '<h2>История контактов</h2>'+ (history.slice().reverse().map(function(e){
       return '<p><b>'+esc(e.date)+'</b> '+esc(e.author || '')+'<br>'+esc(e.comment || 'Контакт с заказчиком')+'</p>';
     }).join('') || '<p>Контакты пока не отмечены</p>');
-    app.querySelector(".card + div").classList.add("kp-work-activity");
-    app.querySelector(".kp-work-activity").appendChild(section);
+    app.querySelector(".card + div").classList.add("kp-actions-col");
+    section.classList.add("kp-contact-log");
+    app.appendChild(section);
   }
   if (panel && window.MPBLeadMail) {
     var mail = document.createElement("section");
@@ -1259,6 +1271,15 @@ function renderDetail(lead, isNew, panel){
     });
   }
   if (!isNew) showIssuedQuote(app, l);
+  if (panel) {
+    var right = app.querySelector(".kp-actions-col");
+    right.prepend(app.querySelector(".kp-issued"));
+    var center = document.createElement("div");
+    center.className = "kp-mail-col";
+    if (mail) center.appendChild(mail);
+    center.appendChild(app.querySelector(".kp-contact-log"));
+    app.insertBefore(center,right);
+  }
 
   function readForm(){
     return {
@@ -2622,7 +2643,7 @@ document.addEventListener('DOMContentLoaded', () => { if (sectionForHash(locatio
 #apiModal button{padding:9px 16px;border-radius:8px;font:inherit;cursor:pointer;border:1px solid #b9c4d0;background:var(--card);color:var(--ink)}
 #apiModal button.ok{background:var(--blue);border-color:var(--blue);color:#fff;font-weight:600}
 </style>
-<script src="chat.js?v=20261204mail"></script>
+<script src="chat.js?v=20261204layout3"></script>
 <button id="apiGear" title="Настройки подключения" aria-label="Настройки">⚙</button>
 <div id="apiModal"><div class="box">
   <h2>Подключение к таблице</h2>

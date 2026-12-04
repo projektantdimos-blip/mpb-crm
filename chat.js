@@ -1035,10 +1035,10 @@
   }
 
   /* ---------- новое сообщение тому, кого ещё нет в переписке ---------- */
-  function newDialog() {
+  function newDialog(prefill) {
     var U = window.MPBT && MPBT.util;
     if (!U || !U.xmodal) { alert("Окно не загрузилось — обновите страницу"); return; }
-    var files = [];
+    var files = prefill && prefill.attachments ? prefill.attachments.slice() : [];
     U.xmodal('<h3>Новое сообщение</h3><p class="x-sub">Напишите человеку, которого ещё нет в списке диалогов</p>' +
       '<div class="x-field"><label>Куда</label><select id="ndCh"><option value="mail">Почта (e-mail)</option><option value="tg">Telegram</option></select></div>' +
       '<div class="x-field"><label id="ndToL">Адрес почты</label><input id="ndTo" type="text" placeholder="name@company.ru" autocomplete="off"></div>' +
@@ -1081,7 +1081,12 @@
         return loadThreads().then(function () { if (r && r.id) openThread(r.id); });
       }).then(null, function (e) { g("ndErr").textContent = String(e); g("ndGo").disabled = false; g("ndGo").textContent = "Отправить"; });
     };
-    setTimeout(function () { g("ndTo").focus(); }, 50);
+    if(prefill && prefill.fromLead){
+      g("ndCh").value=prefill.channel;g("ndCh").onchange();
+      g("ndTo").value=prefill.to;g("ndName").value=prefill.name;
+      g("ndText").value=prefill.text;paint();
+    }
+    setTimeout(function () { if(g("ndTo"))g("ndTo").focus(); }, 50);
   }
 
   function toggleDone(id) {
@@ -1241,9 +1246,10 @@
   }
 
   // Переписка по адресу заказчика использует те же сообщения и вложения, что и почтовый диалог.
+  var leadChatTransfer = null;
   window.MPBLeadMail = function(host, lead, markContact){
     var emails = String(lead.phoneEmail || "").match(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/ig) || [];
-    host.innerHTML = '<h2>Переписка с заказчиком</h2><form><label>Кому · электронная почта<input type="email" required autocomplete="off"></label>'
+    host.innerHTML = '<div class="kp-mail-head"><h2>Переписка с заказчиком</h2><button class="ghost" type="button" data-open-chat>Перейти в переписку</button></div><form><label>Кому · электронная почта<input type="email" required autocomplete="off"></label>'
       + '<div><button class="ghost" type="button" data-load>Загрузить историю</button> <button class="ghost" type="button" data-older hidden>Показать предыдущие</button></div>'
       + '<div class="mail-feed" aria-label="История переписки"></div><small data-history role="status"></small>'
       + '<label>Сообщение<textarea rows="3" maxlength="4000" placeholder="Напишите заказчику…"></textarea></label>'
@@ -1254,6 +1260,42 @@
       historyNote=form.querySelector("[data-history]"), result=form.querySelector("[data-result]");
     var version=0, first=0, busy=false;
     address.value=emails.length===1 ? emails[0] : "";
+    var goChat=host.querySelector("[data-open-chat]");
+    function enterChat(thread,email,phone,isPhone){
+      var target=thread ? "#/chat?t="+encodeURIComponent(thread.id) : "#/chat?compose=lead";
+      leadChatTransfer={target:target,thread:thread,fromLead:true,channel:email||!isPhone?"mail":"tg",to:email||(isPhone?phone:""),
+        name:lead.contact||lead.customer,text:message.value,attachments:Array.from(files.files)};
+      location.hash=target;
+    }
+    goChat.onclick=async function(){
+      if(busy || goChat.disabled)return;
+      var email=address.value.trim().toLowerCase();
+      if(email && !address.reportValidity())return;
+      goChat.disabled=true;
+      try{
+        var all=await api("/api/threads");
+        if(!host.isConnected || email!==address.value.trim().toLowerCase())return;
+        var phone=String(lead.phoneEmail||"").trim(), digits=phone.replace(/\D/g,"");
+        var isPhone=/^\+?[\d\s()-]+$/.test(phone) && digits.length>=10;
+        var matches=all.filter(function(t){
+          if(email)return t.channel==="mail" && String(t.peer).toLowerCase()===email;
+          return isPhone && /^\+?[\d\s()-]+$/.test(t.peer) && String(t.peer).replace(/\D/g,"")===digits;
+        });
+        if(!email && !matches.length){
+          var names=[lead.customer,lead.contact].filter(Boolean).map(n=>n.trim().toLowerCase());
+          matches=all.filter(t=>names.includes(String(t.title||"").trim().toLowerCase()));
+        }
+        if(matches.length>1){
+          result.textContent="Выберите диалог:";
+          matches.forEach(function(t){
+            var pick=document.createElement("button");pick.type="button";pick.className="ghost";
+            pick.textContent=chInfo(t.channel).label+" · "+t.title+" · "+t.peer;
+            pick.onclick=function(){enterChat(t,email,phone,isPhone);};result.appendChild(pick);
+          });
+        }else enterChat(matches[0],email,phone,isPhone);
+      }catch(e){result.textContent="Не удалось открыть переписку: "+e;}
+      finally{goChat.disabled=false;}
+    };
     function reset(){
       version++;first=0;older.hidden=true;feed.replaceChildren();historyNote.textContent="";
     }
@@ -1303,7 +1345,7 @@
         selected.length>MAX_FILES || selected.reduce((sum,f)=>sum+f.size,0)>MAX_ALL){
         result.textContent="Допустимы PDF, DOC и DOCX: до 10 файлов, до 10 МБ каждый и до 25 МБ вместе.";return;
       }
-      busy=true;
+      busy=true;goChat.disabled=true;
       var controls=[...form.querySelectorAll("input,textarea,button")];
       controls.forEach(el=>el.disabled=true);result.textContent="Отправка…";
       try{
@@ -1312,11 +1354,11 @@
           subject:"Коммерческое предложение"+(lead.object?" · "+lead.object:""),text:text,files:attached}});
       }catch(e){
         result.textContent="Ошибка отправки: "+e;
-        controls.forEach(el=>el.disabled=false);busy=false;return;
+        controls.forEach(el=>el.disabled=false);goChat.disabled=false;busy=false;return;
       }
       files.value="";message.value="";result.textContent="Отправлено: "+to;
       try{await markContact();}catch(e){result.textContent+=". Дата контакта не сохранена: "+e;}
-      controls.forEach(el=>el.disabled=false);busy=false;
+      controls.forEach(el=>el.disabled=false);goChat.disabled=false;busy=false;
       if(host.isConnected)await historyPage(false);
     };
     if(address.value)historyPage(false);
@@ -1341,8 +1383,24 @@
     if (!st.built) build();
     if (phone() && st.sel && !/[?&]t=/.test(location.hash)) closeThread();   // жест «назад» из открытого диалога
     loadThreads().then(function () {
+      if (!inChat()) return;
+      var transfer=leadChatTransfer;
+      leadChatTransfer=null;
+      if(transfer && transfer.target!==location.hash)transfer=null;
+      if(transfer && location.hash==="#/chat?compose=lead"){
+        if(st.sel)closeThread();
+        newDialog(transfer);return;
+      }
+      if(transfer && transfer.thread && !st.threads.some(t=>t.id===transfer.thread.id))st.threads.push(transfer.thread);
       var m = location.hash.match(/[?&]t=([^&]+)/);
       if (m) { var tid = decodeURIComponent(m[1]); if (st.sel !== tid && st.threads.some(function (x) { return x.id === tid; })) openThread(tid); }
+      if(transfer && m && st.sel===decodeURIComponent(m[1])){
+        if(transfer.text.trim()){
+          el.text.value=[el.text.value,transfer.text].filter(Boolean).join("\n");
+          draftSet(st.sel,el.text.value);growText();
+        }
+        if(transfer.attachments.length)addFiles(transfer.attachments);
+      }
       if (st.sel) loadMessages(true);
     });
   }
