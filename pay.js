@@ -7,7 +7,7 @@
   if (!C || !T || !T.util) return;
   var U = T.util, E = U.E, ic = U.ic;
   function $(id) { return document.getElementById(id); }
-  var S = { data: null, busy: false };
+  var S = { data: null, busy: false, month: null };
   var ST = { ok: ["Разнесено", "ok"], manual: ["Разнесено вручную", "ok"], unmatched: ["Не разобрано", "bad"], other: ["Прочие", "muted"], ignored: ["Не по работам", "muted"] };
   var MON = ["янв", "фев", "мар", "апр", "май", "июн", "июл", "авг", "сен", "окт", "ноя", "дек"];
 
@@ -15,12 +15,27 @@
   function rd(iso) { var p = String(iso || "").split("-"); return p.length === 3 ? p[2] + "." + p[1] + "." + p[0] : iso; }
   function ago(ts) { if (!ts) return "ещё не было"; var m = Math.round((Date.now() / 1000 - ts) / 60); return m < 1 ? "только что" : m < 60 ? m + " мин назад" : m < 1440 ? Math.round(m / 60) + " ч назад" : new Date(ts * 1000).toLocaleString("ru-RU"); }
 
+  function currentMonth() {
+    return new Intl.DateTimeFormat("sv-SE", {year:"numeric", month:"2-digit", timeZone:"Europe/Moscow"}).format(new Date());
+  }
+  function shiftMonth(month, delta) {
+    const date=new Date(month+"-01T00:00:00Z");
+    date.setUTCMonth(date.getUTCMonth()+delta);
+    return date.toISOString().slice(0,7);
+  }
+  function chooseMonth(value) {
+    if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(value) || value<"0001-01" || value>currentMonth()){
+      $("payMonth").value=S.month;return;
+    }
+    S.month=value;paint();
+  }
   function load() { return C.call("/onec").then(function (d) { S.data = d; paint(); }).catch(function (e) { $("payBody").innerHTML = '<div class="x-panel"><div class="x-empty">' + E(e) + "</div></div>"; }); }
 
   function render() {
     var el = $("pay-app"), sub = "Оплаченные задачи и поступления из 1С";
     if (!U.gate(el, "Реестр оплат", sub, render)) return;
     if (!C.me || C.me.role !== "admin") { el.innerHTML = U.head("Реестр оплат", sub) + '<div class="wrap"><div class="x-panel"><div class="x-empty">Оплаты видит руководитель</div></div></div>'; return; }
+    S.month=currentMonth();
     el.innerHTML = U.head("Реестр оплат", sub, '<button class="x-btn accent" id="payRun">' + ic("zap") + "Проверить сейчас</button>") + '<div class="wrap" id="payBody"><div class="x-panel"><div class="x-empty">Загрузка…</div></div></div>';
     $("payRun").onclick = function () {
       if (S.busy) return; S.busy = true; this.disabled = true;
@@ -34,6 +49,7 @@
     var d = S.data, body = $("payBody"); if (!d || !body) return;
     const byTask=new Map(d.tasks.map(t=>[t.row,t])), groups=new Map(), pending=[], others=[];
     for(const r of d.items){
+      if(String(r.date||"").slice(0,7)!==S.month)continue;
       if(r.status==="unmatched" || r.status==="other"){pending.push(r);continue;}
       if(r.task_row || (r.target||"").startsWith("Задача:")){
         const key=r.task_row || r.ref;
@@ -47,10 +63,22 @@
       return '<tr><td>'+rd(r.date)+'</td><td><b>'+E(t?t.customer:r.payer)+'</b><small>'+E(t?t.contractNo:r.contract)+'</small></td><td>'+title+'</td><td class="r"><b>'+money(g.sum)+'</b><details><summary>Платежи · '+g.payments.length+'</summary>'+g.payments.map(x=>'<small>'+rd(x.date)+' · п/п '+E(x.number)+' · '+money(x.amount)+'</small>').join('')+'</details></td></tr>';
     }).join('');
     const table=rows=>'<table class="pay-t"><thead><tr><th>Дата</th><th>Плательщик</th><th>Сумма</th><th>Назначение</th><th>Результат</th><th></th></tr></thead><tbody>'+rows.map(row).join('')+'</tbody></table>';
-    body.innerHTML='<p class="x-sub">'+(!d.configured?'Связь с 1С не настроена':'Последняя проверка: '+ago(d.last_run))+(d.error?' · '+E(d.error):'')+'</p>'+
-      '<section class="x-panel pad"><h3>Оплаченные задачи · '+groups.size+'</h3><table class="pay-t"><thead><tr><th>Дата оплаты</th><th>Заказчик / договор</th><th>Задача</th><th class="r">Получено</th></tr></thead><tbody>'+ (paid||'<tr><td colspan="4">Оплат по задачам пока нет</td></tr>')+'</tbody></table></section>'+
-      '<section class="x-panel pad"><h3>Неразобранные оплаты из 1С · '+pending.length+'</h3>'+(pending.length?table(pending):'<p>Неразобранных поступлений нет</p>')+'</section>'+
+    const current=currentMonth();
+    const label=new Intl.DateTimeFormat("ru-RU",{year:"numeric",month:"long",timeZone:"UTC"}).format(new Date(S.month+"-01T00:00:00Z"));
+    const paidSum=Array.from(groups.values()).reduce((sum,g)=>sum+g.sum,0);
+    const pendingSum=pending.reduce((sum,r)=>sum+r.amount,0);
+    body.innerHTML='<div class="x-panel pad pay-period"><div><small>Период по дате поступления</small><b>'+E(label)+'</b></div>'+
+      '<div><button class="x-btn ghost" id="payPrev" aria-label="Предыдущий месяц" '+(S.month==="0001-01"?'disabled':'')+'>←</button> '+
+      '<input id="payMonth" type="month" aria-label="Месяц и год" min="0001-01" max="'+current+'" value="'+S.month+'"> '+
+      '<button class="x-btn ghost" id="payNext" aria-label="Следующий месяц" '+(S.month===current?'disabled':'')+'>→</button> '+
+      '<button class="x-btn ghost" id="payNow" '+(S.month===current?'disabled':'')+'>Текущий месяц</button></div></div><p class="x-sub">'+(!d.configured?'Связь с 1С не настроена':'Последняя проверка: '+ago(d.last_run))+(d.error?' · '+E(d.error):'')+'</p>'+
+      '<section class="x-panel pad"><h3>Оплаченные задачи · '+groups.size+' · '+money(paidSum)+'</h3><table class="pay-t"><thead><tr><th>Дата оплаты</th><th>Заказчик / договор</th><th>Задача</th><th class="r">Получено</th></tr></thead><tbody>'+ (paid||'<tr><td colspan="4">За этот месяц оплат по задачам нет</td></tr>')+'</tbody></table></section>'+
+      '<section class="x-panel pad"><h3>Неразобранные оплаты из 1С · '+pending.length+' · '+money(pendingSum)+'</h3>'+(pending.length?table(pending):'<p>За этот месяц неразобранных поступлений нет</p>')+'</section>'+
       (others.length?'<details class="x-panel pad"><summary>Другие разобранные поступления · '+others.length+'</summary>'+table(others)+'</details>':'');
+    $("payPrev").onclick=()=>chooseMonth(shiftMonth(S.month,-1));
+    $("payNext").onclick=()=>chooseMonth(shiftMonth(S.month,1));
+    $("payNow").onclick=()=>chooseMonth(currentMonth());
+    $("payMonth").onchange=e=>chooseMonth(e.target.value);
     body.querySelectorAll("[data-fix]").forEach(b=>b.onclick=()=>fix(d.items.find(r=>r.ref===b.dataset.fix),b.closest("tr")));
   }
 
