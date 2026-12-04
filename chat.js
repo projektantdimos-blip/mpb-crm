@@ -690,16 +690,80 @@
     };
     document.body.appendChild(box);
   }
+  function buildNextStep(host,t){
+    host.innerHTML='<h6>Следующее действие</h6><small role="status">Загружаю заявки…</small>';
+    var initial=host.querySelector("small");
+    Promise.all([callServer("api_kpregList"),window.MPBK ? MPBK.summary(t.title,t.peer) : null]).then(function(values){
+      if(!host.isConnected)return;
+      var leads=values[0]||[], match=values[1], customer=match && match.why!=="по похожему названию" && match.c;
+      var associated=new Set(customer ? customer.leads.map(l=>l.row) : []);
+      var active=leads.filter(l=>!["Выиграно","Отказ","Оплачено","Отложено"].includes(l.status));
+      var relevant=active.filter(l=>associated.has(l.row));
+      host.innerHTML='<h6>Следующее действие</h6><form class="chat-next"><label>Заявка в реестре КП<select required></select></label>'
+        +'<label data-new hidden>Заказчик<input type="text"></label><label>Что сделать<textarea rows="2" required placeholder="Например, уточнить решение по КП"></textarea></label>'
+        +'<label>Срок<input type="date"></label><button class="x-btn primary" type="submit">Сохранить в КП</button><small role="status"></small></form>';
+      var form=host.querySelector("form"), pick=form.querySelector("select"), action=form.querySelector("textarea"),
+        date=form.querySelector("[type=date]"), name=form.querySelector("[type=text]"), status=form.querySelector("small");
+      function option(l){
+        var label=[l.customer,l.essence||"Заявка № "+(l.row-1),l.object].filter(Boolean).join(" · ");
+        return new Option(label,String(l.row));
+      }
+      pick.add(new Option("Выберите заявку",""));
+      if(relevant.length){
+        var group=document.createElement("optgroup");group.label=customer.name;
+        relevant.forEach(l=>group.append(option(l)));pick.append(group);
+      }
+      pick.add(new Option("Создать новую заявку","new"));
+      var other=document.createElement("optgroup");other.label="Другие активные заявки";
+      active.filter(l=>!associated.has(l.row)).forEach(l=>other.append(option(l)));
+      if(other.children.length)pick.append(other);
+      pick.value=relevant.length===1?String(relevant[0].row):relevant.length?"":"new";
+      name.value=customer ? customer.name : t.title||"";
+      function fill(){
+        var l=leads.find(l=>String(l.row)===pick.value);
+        form.querySelector("[data-new]").hidden=pick.value!=="new";name.required=pick.value==="new";
+        action.value=l && l.nextAction || "";date.value=l && l.nextActionDate || "";status.textContent="";
+      }
+      pick.onchange=fill;fill();
+      form.onsubmit=async function(e){
+        e.preventDefault();var next=action.value.trim();if(!next)return;
+        var data={nextAction:next,nextActionDate:date.value},creating=pick.value==="new";
+        if(creating && !name.value.trim())return;
+        var controls=Array.from(form.elements);controls.forEach(c=>c.disabled=true);
+        status.textContent="Сохраняю…";
+        try{
+          var row=Number(pick.value);
+          if(creating){
+            var now=new Date(),today=new Date(now-now.getTimezoneOffset()*60000).toISOString().slice(0,10);
+            Object.assign(data,{customer:name.value.trim(),date:today,lastContact:today,status:"Новое обращение",funnel:t.channel==="avito"?"Авито":"Переписка",contact:t.title||"",phoneEmail:t.peer||"",owner:window.MPBC && MPBC.me && MPBC.me.name||""});
+            var saved=await callServer("api_kpregCreate",data);row=saved.row;
+            var l=Object.assign({row:row},data);leads.push(l);pick.add(option(l));pick.value=String(row);fill();
+          }else{
+            await callServer("api_kpregSave",row,data);
+            Object.assign(leads.find(l=>l.row===row),data);
+          }
+          if(window.MPBK) MPBK.invalidate();
+          if(window.invalidateKpRegistry)window.invalidateKpRegistry();
+          status.textContent="Сохранено · ";var link=document.createElement("a");link.href="#/kpreg/lead/"+row;link.textContent="Открыть заявку";status.append(link);
+        }catch(error){status.textContent="Не удалось сохранить: "+error;}
+        finally{controls.forEach(c=>c.disabled=false);}
+      };
+    }).catch(function(e){if(host.isConnected){initial.textContent="Не удалось загрузить заявки: "+e;var b=document.createElement("button");b.textContent="Повторить";b.onclick=()=>buildNextStep(host,t);host.append(b);}});
+  }
   function renderInfo(t) {
     if (!el.info) return;
     if (!t) { el.info.innerHTML = '<div class="chat-empty">Выберите диалог слева</div>'; return; }
     var ci = chInfo(t.channel), av = avUrl(t), ini = (t.title || "?").trim().charAt(0).toUpperCase(), name = t.title || t.peer;
+    var previousStep=el.info.querySelector("[data-step-thread]");
     el.info.innerHTML = '<button class="cp-close" id="cpClose">← К диалогу</button><div class="who"><div class="hava big" style="' + avStyle(ci, av) + '">' + (av ? "" : esc(ini)) + "</div><b>" + esc(name) + '</b><div class="sub">' + esc(t.peer) + '</div><span class="chat-pill" style="background:' + ci.color + '">' + esc(ci.label) + "</span></div>" +
       '<div><h6>Клиент</h6><div id="chatCl"><div class="chat-empty" style="padding:8px">Ищу в задачах и заявках…</div></div></div>' +
-      '<div><h6>Быстрые действия</h6>' +
+      '<div data-next-slot></div><div><h6>Быстрые действия</h6>' +
       '<a class="linkcard" id="qaKp">' + ic2("file") + "<span><b>Создать КП</b><small>по шаблону или с нуля</small></span></a>" +
       '<a class="linkcard" id="qaNew">' + ic2("plus") + "<span><b>Создать клиента</b><small>заявка в реестре КП</small></span></a>" +
       "</div>" + aiInfoHtml();
+    var slot=el.info.querySelector("[data-next-slot]");
+    if(previousStep && previousStep.dataset.stepThread===String(t.id))slot.replaceWith(previousStep);
+    else{slot.dataset.stepThread=t.id;buildNextStep(slot,t);}
     var open = function (fn) { return function () { if (window.MPBK && MPBK[fn]) MPBK[fn](name, t.peer, t.id); else alert("Раздел «Клиенты» не загружен — обновите страницу"); }; };
     document.getElementById("qaKp").onclick = open("forThread");
     document.getElementById("qaNew").onclick = open("createClient");
@@ -1175,6 +1239,88 @@
       st.sending = false; el.send.textContent = "Отправить"; el.send.disabled = !curThread();
     });
   }
+
+  // Переписка по адресу заказчика использует те же сообщения и вложения, что и почтовый диалог.
+  window.MPBLeadMail = function(host, lead, markContact){
+    var emails = String(lead.phoneEmail || "").match(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/ig) || [];
+    host.innerHTML = '<h2>Переписка с заказчиком</h2><form><label>Кому · электронная почта<input type="email" required autocomplete="off"></label>'
+      + '<div><button class="ghost" type="button" data-load>Загрузить историю</button> <button class="ghost" type="button" data-older hidden>Показать предыдущие</button></div>'
+      + '<div class="mail-feed" aria-label="История переписки"></div><small data-history role="status"></small>'
+      + '<label>Сообщение<textarea rows="3" maxlength="4000" placeholder="Напишите заказчику…"></textarea></label>'
+      + '<label>Приложить PDF или Word<input type="file" multiple accept=".pdf,.doc,.docx"></label>'
+      + '<div class="actions"><button type="submit" class="primary">Отправить заказчику</button><span data-result role="status"></span></div></form>';
+    var form=host.querySelector("form"), address=form.querySelector("[type=email]"), message=form.querySelector("textarea"),
+      files=form.querySelector("[type=file]"), feed=form.querySelector(".mail-feed"), older=form.querySelector("[data-older]"),
+      historyNote=form.querySelector("[data-history]"), result=form.querySelector("[data-result]");
+    var version=0, first=0, busy=false;
+    address.value=emails.length===1 ? emails[0] : "";
+    function reset(){
+      version++;first=0;older.hidden=true;feed.replaceChildren();historyNote.textContent="";
+    }
+    function bubble(m){
+      var box=document.createElement("div");
+      box.className="mail-message "+(m.direction==="out"?"out":"in");
+      var who=m.direction==="out"?"Вы":m.direction==="note"?"Заметка":m.sender||address.value;
+      var header=document.createElement("small");header.textContent=who+" · "+fmtFull(m.ts);box.appendChild(header);
+      if(m.subject){var subject=document.createElement("strong");subject.style.display="block";subject.textContent=m.subject;box.appendChild(subject);}
+      var p=document.createElement("p");p.textContent=m.text||"";box.appendChild(p);
+      (m.files||[]).forEach(function(f){
+        var b=document.createElement("button");b.type="button";b.className="ghost";b.textContent=f.name;
+        b.onclick=function(){openFile(f.id,f.name,f.mime);};box.appendChild(b);
+      });
+      return box;
+    }
+    async function historyPage(previous){
+      if(!address.value || !address.reportValidity())return;
+      var token=++version, before=previous?first:0;
+      older.hidden=true;historyNote.textContent="Загрузка…";
+      try{
+        var thread="mail:"+address.value.trim().toLowerCase();
+        var rows=await api("/api/threads/"+encodeURIComponent(thread)+"/messages?limit=30"+(before?"&before="+before:""));
+        if(token!==version || !host.isConnected)return;
+        var height=feed.scrollHeight, top=feed.scrollTop;
+        var nodes=rows.map(bubble);
+        if(before){feed.prepend(...nodes);feed.scrollTop=top+feed.scrollHeight-height;}
+        else{feed.replaceChildren(...nodes);feed.scrollTop=feed.scrollHeight;}
+        if(rows.length)first=rows[0].id;
+        older.hidden=rows.length<30;
+        historyNote.textContent=feed.childElementCount?"":"Переписки по этому адресу пока нет.";
+      }catch(e){
+        if(token!==version)return;
+        older.hidden=!before;
+        historyNote.textContent=String(e)==="Переписка не найдена"?"Переписки по этому адресу пока нет.":"Не удалось загрузить историю: "+e;
+      }
+    }
+    address.oninput=function(){reset();result.textContent="";};
+    form.querySelector("[data-load]").onclick=function(){historyPage(false);};
+    older.onclick=function(){historyPage(true);};
+    form.onsubmit=async function(event){
+      event.preventDefault();
+      if(busy)return;
+      var to=address.value.trim().toLowerCase(), text=message.value.trim(), selected=Array.from(files.files);
+      if(!text && !selected.length){result.textContent="Напишите сообщение или приложите файл.";return;}
+      if(selected.some(f=>!(/\.(pdf|docx?)$/i.test(f.name)) || !f.size || f.size>MAX_ONE) ||
+        selected.length>MAX_FILES || selected.reduce((sum,f)=>sum+f.size,0)>MAX_ALL){
+        result.textContent="Допустимы PDF, DOC и DOCX: до 10 файлов, до 10 МБ каждый и до 25 МБ вместе.";return;
+      }
+      busy=true;
+      var controls=[...form.querySelectorAll("input,textarea,button")];
+      controls.forEach(el=>el.disabled=true);result.textContent="Отправка…";
+      try{
+        var attached=await Promise.all(selected.map(async f=>({filename:f.name,mime:f.type||"application/octet-stream",data:await readB64(f)})));
+        await api("/api/threads/new",{method:"POST",body:{channel:"mail",to:to,name:lead.contact||lead.customer,
+          subject:"Коммерческое предложение"+(lead.object?" · "+lead.object:""),text:text,files:attached}});
+      }catch(e){
+        result.textContent="Ошибка отправки: "+e;
+        controls.forEach(el=>el.disabled=false);busy=false;return;
+      }
+      files.value="";message.value="";result.textContent="Отправлено: "+to;
+      try{await markContact();}catch(e){result.textContent+=". Дата контакта не сохранена: "+e;}
+      controls.forEach(el=>el.disabled=false);busy=false;
+      if(host.isConnected)await historyPage(false);
+    };
+    if(address.value)historyPage(false);
+  };
 
   /* для «Конструктора КП»: отправить готовое предложение в диалог */
   window.__chatThreads = function () { return st.threads.slice(); };
