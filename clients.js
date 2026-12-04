@@ -493,19 +493,26 @@
       var byNum = null;
       if (num) {
         var re = kpRe(num);
-        S.list.forEach(function (c) { c.leads.forEach(function (l) { if (!byNum && re.test(String(l.essence || ""))) byNum = l; }); });
+        S.list.forEach(function (c) { c.leads.forEach(function (l) { if (!byNum && norm(l.customer) === norm(info.name) && re.test(String(l.essence || ""))) byNum = l; }); });
       }
       var c = S.by[norm(info.name)];
-      var lead = byNum || (c ? c.leads.filter(function (l) { return closed.indexOf(l.status) < 0; }).sort(function (a, b) { return String(b.date).localeCompare(String(a.date)); })[0] : null);
+      var lead = byNum || (c ? c.leads.filter(function (l) { return closed.indexOf(l.status) < 0 && !/КП\s*№\s*\d+/i.test(l.essence || "") && !l.issuedQuote; }).sort(function (a, b) { return String(b.date).localeCompare(String(a.date)); })[0] : null);
       if (lead) {
         var data = {}; LEAD_KEYS.forEach(function (k) { if (lead[k] !== undefined) data[k] = lead[k]; });
         if (later.indexOf(data.status) < 0) data.status = "КП отправлено";      // уже в работе дальше — статус не откатываем
-        if (+info.total > 0) data.amount = info.total;
+        if (info.model) data.issuedQuote = JSON.stringify(info.model);
+        if (!data.phoneEmail && info.phone) data.phoneEmail = info.phone;
+        if (info.model || +info.total > 0) data.amount = info.total;
         data.lastContact = today;
         if (num && !kpRe(num).test(String(data.essence || ""))) data.essence = (data.essence ? data.essence + " · " : "") + "КП № " + num;
         return callServer("api_kpregSave", lead.row, data).then(function () { S.at = 0; return { created: false, row: lead.row }; });
       }
       var n = { date: today, customer: info.name, funnel: "Переписка", contact: "", phoneEmail: info.phone || "", object: info.address || "", essence: "КП № " + num, amount: info.total, status: "КП отправлено", owner: info.owner || "", lastContact: today, comment: "Создано при формировании КП из " + src };
+      if (info.model) n.issuedQuote = JSON.stringify(info.model);
+      if (c && c.leads.length) {
+        var prior = c.leads.find(function(l){ return l.contact || l.phoneEmail; });
+        if (prior) { n.contact = prior.contact || ""; n.phoneEmail = n.phoneEmail || prior.phoneEmail || ""; }
+      }
       return callServer("api_kpregCreate", n).then(function () { S.at = 0; return { created: true }; });
     });
   };  K.render = render;

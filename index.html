@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-title" content="МПБ">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="manifest" href="manifest.webmanifest">
-<script>window.MPB_VERSION="20261130a";
+<script>window.MPB_VERSION="20261204a";
 /* окно закрывается кликом по фону, только если и нажали, и отпустили на фоне: выделение текста мышью с уходом за край окна его не закрывает */
 (function(){var d=null;document.addEventListener("pointerdown",function(e){d=e.target;},true);window.mpbBgClick=function(e,v){return e.target===v&&(d===null||d===v);};})();</script>
 <script>
@@ -300,6 +300,11 @@ textarea{resize:vertical;min-height:64px}
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500;600&family=Onest:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+#kpreg-app .kp-work{display:grid;grid-template-columns:minmax(200px,30%) minmax(0,1fr);gap:16px;align-items:start}
+.kp-work-activity{display:grid;grid-template-columns: minmax(0,1.5fr) minmax(150px,1fr);gap:12px;align-items:start}@media(max-width:1150px){.kp-work-activity{display:block}}.kp-queue h3{font-size:.86rem;color:var(--muted)}.kp-choice{display:block;width:100%;text-align:left;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:11px;padding:12px;margin:6px 0;cursor:pointer}.kp-choice small{display:block;margin-top:4px;color:var(--muted)}.kp-choice[aria-pressed=true]{background:var(--blue-l);border-color:var(--blue)}.kp-services{width:100%;border-collapse:collapse}.kp-services td,.kp-services th{text-align:left;padding:8px;border-bottom:1px solid var(--line)}.kp-services td:last-child{text-align:right}#kp-work-detail summary{cursor:pointer;color:var(--blue);padding:10px 0}
+@media(max-width:800px){#kpreg-app .kp-work{grid-template-columns:1fr}.kp-queue{max-height:210px;overflow:auto}}
+</style>
 <link rel="stylesheet" href="theme-v2.css?v=20261130a">
 <script>try{var __t=localStorage.getItem("mpb_theme");if(__t)document.documentElement.setAttribute("data-theme",__t)}catch(e){}</script>
 </head>
@@ -580,7 +585,7 @@ function renderList(){
     return '<button class="tab '+(listFilter.person===p?"active":"")+'" data-person="'+esc(p)+'">'+esc(p)+'</button>';
   }).join("");
 
-  var viewToggle = '<div class="viewtoggle">'
+  var viewToggle = '<div class="viewtoggle"><button data-view="work" class="' + (listFilter.view==="work"?"active":"") + '">Рабочая карточка</button>'
     + '<button data-view="list" class="'+(listFilter.view==="list"?"active":"")+'">'+icon("list")+' Список</button>'
     + '<button data-view="board" class="'+(listFilter.view==="board"?"active":"")+'">'+icon("users")+' По исполнителям</button>'
     + '</div>';
@@ -775,6 +780,7 @@ function renderDetail(task, isNew){
           flashTaskSaved();
         });
     }).catch(function(msg){   // форму не трогаем — введённое остаётся, можно нажать ещё раз
+      if (panel && !panel.isConnected) return;
       setBusy(false, isNew?"Создать задачу":"Сохранить изменения");
       var n = document.getElementById("notice");
       var bad = /проверка данных/.test(String(msg)) && data.stage ? 'Таблица не принимает этап «' + data.stage + '». ' : '';
@@ -1038,9 +1044,9 @@ function renderDetailLoading(){
   document.getElementById("kpreg-app").innerHTML = header(true) + '<div class="wrap2"><div class="loading">Загружаю заявку…</div></div>';
 }
 
-var listFilter = { scope: "active", funnel: "Все", view: "table" };
+var listFilter = { scope: "active", funnel: "Все", view: "work" };
 
-function renderList(){
+function renderList(selectedRow){
   var app = document.getElementById("kpreg-app");
   var withCalc = cache.leads.map(function(l){ return { l:l, c:computeLead(l) }; });
 
@@ -1067,6 +1073,18 @@ function renderList(){
 
   var bodyHtml = listFilter.view === "table" ? kpTableHtml(items) : kpCardsHtml(items);
 
+  var selected = items.find(function(x){ return x.l.row === selectedRow; }) || items[0];
+  if (listFilter.view === "work") {
+    var queue = [true,false].map(function(overdue){
+      var group = items.filter(function(x){return x.c.overdue === overdue;});
+      if (!group.length) return "";
+      return '<section><h3>'+ (overdue ? "Без контакта 5+ дней" : "Остальные заявки") +'</h3>'+group.map(function(x){
+        var l=x.l;
+        return '<button class="kp-choice" aria-pressed="'+(x===selected)+'" data-pick="'+l.row+'"><b>'+esc(l.customer)+'</b><small>'+esc(l.status)+' · '+money(l.amount)+'</small></button>';
+      }).join("")+'</section>';
+    }).join("");
+    bodyHtml = selected ? '<div class="kp-work"><aside class="card kp-queue">'+queue+'</aside><section id="kp-work-detail"></section></div>' : '<div class="card">В этой группе нет заявок</div>';
+  }
   app.innerHTML = header(false)
     + '<div class="wrap2">'
     + '<div class="kpis">'
@@ -1090,6 +1108,10 @@ function renderList(){
     el.onclick = function(){ listFilter.view = el.dataset.view; renderList(); };
   });
   document.getElementById("kpNewBtn").onclick = function(){ location.hash = "#/kpreg/new"; };
+  if (selected && listFilter.view === "work") {
+    renderDetail(selected.l, false, document.getElementById("kp-work-detail"));
+    app.querySelectorAll("[data-pick]").forEach(function(b){b.onclick=function(){renderList(+b.dataset.pick);};});
+  }
   wireListInteractions();
 }
 
@@ -1152,13 +1174,42 @@ function wireListInteractions(){
   });
 }
 
-function renderDetail(lead, isNew){
-  var app = document.getElementById("kpreg-app");
+function showIssuedQuote(app, lead) {
+  var card = document.createElement("section");
+  card.className = "card";
+  app.appendChild(card);
+  function paint(model) {
+    card.innerHTML = '<h2>КП № '+esc(model.num)+' от '+esc(model.date)+'</h2><table class="kp-services"><thead><tr><th>Услуга</th><th>Стоимость</th></tr></thead><tbody>'
+      + model.rows.map(function(r){return '<tr><td>'+r.lines.map(esc).join('<br>')+'</td><td>'+r.priceLines.map(esc).join('<br>')+'</td></tr>';}).join('')
+      + '</tbody></table><p><b>Итого: '+esc(model.total)+'</b></p>';
+  }
+  if (lead.issuedQuote) {
+    try { paint(JSON.parse(lead.issuedQuote)); return; } catch (_) {}
+  }
+  card.textContent = 'Сумма заявки: '+money(lead.amount)+'. Состав выставленного КП не сохранён.';
+  var nums = String(lead.essence || '').match(/КП\s*№\s*\d+/gi);
+  if (!nums || !window.MPBC || !MPBC.loggedIn()) return;
+  var num = nums.pop().match(/\d+$/)[0];
+  MPBC.call('/kp/versions?num='+num).then(function(versions){
+    var sent = versions.find(function(v){ return v.status === 'sent' && String(v.num) === num && v.object === lead.customer; });
+    if (sent) return MPBC.call('/kp/versions/'+sent.id).then(function(v){paint(window.__kpc.modelFor(v.state));});
+  }).catch(function(){});
+}
+function renderDetail(lead, isNew, panel){
+  if (!panel && !isNew && listFilter.view === "work") {
+    listFilter.scope = computeLead(lead).archived ? "archive" : "active";
+    if (listFilter.funnel !== lead.funnel) listFilter.funnel = "Все";
+    return renderList(lead.row);
+  }
+  var app = panel || document.getElementById("kpreg-app");
   var l = lead || { row:null, date:todayISO(), customer:"", contact:"", phoneEmail:"", funnel:FUNNEL_SOURCES[0],
     object:"", essence:"", amount:0, status:STATUS_NAMES[0], lastContact:"", owner:"", comment:"" };
 
-  app.innerHTML = header(true)
-    + '<div class="wrap2"><div class="card">'
+  var contact = '<div class="card"><h2>'+esc(l.customer)+'</h2><strong>'+esc(l.contact || "Контактное лицо не указано")+'</strong><p>'+esc(l.phoneEmail || "Телефон или почта не указаны")+'</p>'+esc(l.object)+'</div>';
+  app.innerHTML = (panel ? contact : header(true)) + '<div class="'+(panel ? '' : 'wrap2')+'"><div class="card">'
+    + '<h2>Следующее действие</h2><div class="row2"><label class="field"><span class="lbl">Что сделать</span><input type="text" id="k_nextAction" value="'+esc(l.nextAction || "")+'"></label><label class="field"><span class="lbl">Срок</span><input type="date" id="k_nextActionDate" value="'+esc(l.nextActionDate || "")+'"></label></div>'
+    + '<label class="field"><span class="lbl">Комментарий</span><textarea id="k_comment">'+esc(l.comment)+'</textarea></label>'
+    + (panel ? '<details><summary>Изменить данные заявки и контакты</summary>' : '')
     + '<h2>' + (isNew ? "Новая заявка" : ("№" + (l.row - 1) + " — " + esc(l.customer))) + '</h2>'
     + '<div id="kp_statusRow" style="margin-bottom:14px"></div>'
     + '<div class="row3">'
@@ -1178,7 +1229,7 @@ function renderDetail(lead, isNew){
     + '<label class="field"><span class="lbl">Кто выставил КП</span><input type="text" id="k_owner" value="' + esc(l.owner) + '"></label>'
     + '</div>'
     + '<label class="field"><span class="lbl">Дата последнего контакта</span><input type="date" id="k_lastContact" value="' + esc(l.lastContact) + '" style="max-width:220px"></label>'
-    + '<label class="field"><span class="lbl">Комментарий</span><textarea id="k_comment" rows="2">' + esc(l.comment) + '</textarea></label>'
+    + (panel ? '</details>' : '')
     + '<div id="kp_notice"></div>'
     + '<div class="actions">'
     + '<button class="primary" id="kpSaveBtn">' + (isNew ? "Создать заявку" : "Сохранить изменения") + '</button>'
@@ -1188,8 +1239,23 @@ function renderDetail(lead, isNew){
     + '</div>'
     + '</div></div>';
 
+  if (panel) {
+    var history = l.contactHistory && l.contactHistory.length ? l.contactHistory :
+      (l.lastContact ? [{date:l.lastContact}] : []);
+    var section = document.createElement("section");
+    section.className = "card";
+    section.innerHTML = '<h2>История контактов</h2>'+ (history.slice().reverse().map(function(e){
+      return '<p><b>'+esc(e.date)+'</b> '+esc(e.author || '')+'<br>'+esc(e.comment || 'Контакт с заказчиком')+'</p>';
+    }).join('') || '<p>Контакты пока не отмечены</p>');
+    app.querySelector(".card + div").classList.add("kp-work-activity");
+    app.querySelector(".kp-work-activity").appendChild(section);
+  }
+  if (!isNew) showIssuedQuote(app, l);
+
   function readForm(){
     return {
+      nextAction: document.getElementById("k_nextAction").value.trim(),
+      nextActionDate: document.getElementById("k_nextActionDate").value,
       date: document.getElementById("k_date").value,
       customer: document.getElementById("k_customer").value.trim(),
       funnel: document.getElementById("k_funnel").value,
@@ -1238,6 +1304,7 @@ function renderDetail(lead, isNew){
         var mine = Object.assign({}, l, data);
         if (leads) cache.leads = leads;                      // карточка открывается из кэша — обновляем его
         else cache.leads = cache.leads.map(function(x){ return x.row === row ? mine : x; });
+        if (panel && !panel.isConnected) return;
         renderDetail((leads && leads.find(function(x){ return x.row === row; })) || mine, false);
         window.scrollTo(0, y);
         flashLeadSaved();
@@ -2307,7 +2374,7 @@ function registerDownloaded(explicit) {
   const toast = (m) => { try { MPBT.util.toast(m); } catch (e) { if (explicit) alert(m); } };
   if (!window.MPBK || !MPBK.registerKp) { if (explicit) alert('Модуль реестра не загружен — обновите страницу'); return Promise.resolve(false); }
   if (!state.object || !state.num) { if (explicit) alert('Чтобы внести КП в реестр, укажите номер и наименование объекта (заказчика).'); return Promise.resolve(false); }
-  const info = { name: state.object, address: state.address || '', total: window.__kpc.total(), num: state.num, phone: '', owner: (window.MPBC && MPBC.me && MPBC.me.name) || '', source: 'конструктора КП' };
+  const info = { model: buildModel(state, false), name: state.object, address: state.address || '', total: window.__kpc.total(), num: state.num, phone: '', owner: (window.MPBC && MPBC.me && MPBC.me.name) || '', source: 'конструктора КП' };
   return MPBK.registerKp(info).then(r => {
     toast(r.created ? 'КП № ' + state.num + ' внесено в реестр: создана заявка' : 'КП № ' + state.num + ' в реестре: заявка обновлена');
     if (regBtn) regBtn.textContent = 'В реестре ✓ (обновить)';
@@ -2456,6 +2523,7 @@ function init() {                                    // экран констр�
       if (saved.custom && saved.custom.on && saved.custom.items && saved.custom.items.length) st.custom = JSON.parse(JSON.stringify(saved.custom));
       return st;
     },
+    modelFor(saved) { return buildModel(this.fromSaved(saved), false); },
     checkSaved(saved) { return validate(this.fromSaved(saved)); },
     model() { return buildModel(state, false); },    // модель текущего КП в конструкторе (для «Отправить в чат»)
     textFor(saved) {                                 // текст сообщения для чата
@@ -2526,7 +2594,7 @@ document.addEventListener('DOMContentLoaded', () => { if (sectionForHash(locatio
 #apiModal button{padding:9px 16px;border-radius:8px;font:inherit;cursor:pointer;border:1px solid #b9c4d0;background:var(--card);color:var(--ink)}
 #apiModal button.ok{background:var(--blue);border-color:var(--blue);color:#fff;font-weight:600}
 </style>
-<script src="chat.js?v=20261130a"></script>
+<script src="chat.js?v=20261204a"></script>
 <button id="apiGear" title="Настройки подключения" aria-label="Настройки">⚙</button>
 <div id="apiModal"><div class="box">
   <h2>Подключение к таблице</h2>
@@ -2613,15 +2681,15 @@ document.addEventListener('DOMContentLoaded', () => { if (sectionForHash(locatio
   if (!apiCfg().key && !moved) openApiSettings();          // после переноса данных ключ таблицы не нужен — только мост
 })();
 </script>
-<script src="crm.js?v=20261130a"></script>
+<script src="crm.js?v=20261204a"></script>
 <script src="extras.js?v=20261130a"></script>
 <script src="team.js?v=20261130a"></script>
 <script src="auto.js?v=20261130a"></script>
 <script src="stages.js?v=20261130a"></script>
-<script src="clients.js?v=20261130a"></script>
+<script src="clients.js?v=20261204a"></script>
 <script src="pay.js?v=20261130a"></script>
-<script src="ai.js?v=20261130a"></script>
-<script src="kpv.js?v=20261130a"></script>
+<script src="ai.js?v=20261204a"></script>
+<script src="kpv.js?v=20261204a"></script>
 
 <script>
 (function(){

@@ -90,7 +90,8 @@
   function need() { if (!C.loggedIn || !C.loggedIn()) { U.toast("Войдите в «Личном кабинете» — версии хранятся на сервере"); return false; } return true; }
   P.saveVersion = function () {
     if (!need()) return;
-    var s = K().state, num = String(s.num || "").trim();
+    var s = issued, num = String(s.num || "").trim();
+      if (num) MPBK.registerKp({model:model, name:s.object, address:s.address, total:amount, num:num, phone:th.peer || ""}).catch(function(e){U.toast("Ошибка записи КП: "+e);});
     if (!num) { U.toast("Сначала укажите № предложения"); return; }
     var total = K().total();
     var v = U.xmodal('<h3>Сохранить версию КП № ' + E(num) + '</h3><p class="x-sub">' + E(s.object || "без названия") + " · итого " + money(total) + '</p><div class="x-field"><label>Что изменилось (необязательно)</label><input type="text" id="kvNote" maxlength="300" placeholder="Например: скидка 10%, добавили ТО дверей"></div>'
@@ -201,10 +202,11 @@
     var text = kpText(), res = K().check();
     if (!res.ok && !confirm("В КП есть незаполненные или неверные поля (" + res.errors.length + "). Отправить всё равно?")) return;
     if (!confirm("Отправить КП в диалог «" + (th.title || th.id) + "»?\n\n" + text.slice(0, 400) + (text.length > 400 ? "…" : ""))) return;
+    var issued = snapshot(), amount = K().total(), model = K().model();
     window.__chatSend(th.id, text).then(function () {
       T.closeModal(); U.toast("КП отправлено в диалог «" + (th.title || th.id) + "»");
       var s = K().state, num = String(s.num || "").trim();
-      if (num && C.loggedIn && C.loggedIn()) C.call("/kp/versions", { body: { num: num, object: s.object || "", total: K().total(), state: snapshot(), note: "Отправлено в чат: " + (th.title || th.id), status: "sent" } }).then(function (r) { U.toast("Версия " + r.version + " сохранена со статусом «Отправлено»"); }).catch(function () {});
+      if (num && C.loggedIn && C.loggedIn()) C.call("/kp/versions", { body: { num: num, object: s.object || "", total: amount, state: issued, note: "Отправлено в чат: " + (th.title || th.id), status: "sent" } }).then(function (r) { U.toast("Версия " + r.version + " сохранена со статусом «Отправлено»"); }).catch(function () {});
     }).catch(function (e) { U.toast("Не отправлено: " + e); });
   }
   P.sendToChat = function () {
@@ -454,14 +456,16 @@
   }
   /* КП по описанию для «Ждут решения» (ai.js): ИИ заполняет услуги, цены — из прайса. Ничего не сохраняет и не меняет
      конструктор: возвращает состояние КП, итог, текст и чего не хватает (например, цены, которой нет в прайсе). */
-  P.kpDraft = function (text) {
+  P.kpDraft = function (text, customer) {
     var kc = K();
     if (!kc) return Promise.reject("Конструктор КП не загружен — обновите страницу");
     var notes = [];
     return C.call("/ai/kp", { body: { text: text, catalog: aiCatalog(), current: null } }).then(function (r) {
       var d = r.data;
       return (d.num ? Promise.resolve(d.num) : kc.nextNum().then(function (n) { return n || ""; }, function () { return ""; })).then(function (num) {
-        var saved = aiSaved(d, num, notes), chk = kc.checkSaved(saved), st = kc.fromSaved(saved), total = 0, txt = "";
+        var saved = aiSaved(d, num, notes);
+        if (customer) saved.object = customer;
+        var chk = kc.checkSaved(saved), st = kc.fromSaved(saved), total = 0, txt = "";
         kc.CATALOG.forEach(function (v) { var x = st.services[v.id]; if (x && x.on) total += kc.parseIntStrict(x.price) || 0; });
         if (st.custom && st.custom.on) st.custom.items.forEach(function (it) { total += kc.parseIntStrict(it.price) || 0; });
         try { txt = kc.textFor(saved); } catch (e) {}

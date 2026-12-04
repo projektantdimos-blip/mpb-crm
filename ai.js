@@ -303,7 +303,7 @@
       window.__kpc.pdf(kp.saved).then(function (pdf) {
         return b64(pdf.blob).then(function (data) { return window.__chatSendFile(tid, (letter + (withText ? "\n\n" + kp.text : "")).trim(), pdf.name, data); });
       }).then(function () {
-        var info = { name: kp.saved.object, address: kp.saved.address, total: kp.total, num: kp.saved.num, phone: it.peer || "", owner: (C.me && C.me.name) || "" };
+        var info = { model: window.__kpc.modelFor(kp.saved), name: kp.saved.object, address: kp.saved.address, total: kp.total, num: kp.saved.num, phone: it.peer || "", owner: (C.me && C.me.name) || "" };
         var jobs = [C.call("/kp/versions", { body: { num: String(kp.saved.num || ""), object: kp.saved.object || "", total: kp.total, state: kp.saved, note: "Отправлено из «Ждут решения»: " + (it.title || it.peer), status: "sent" } })];
         if (window.MPBK && MPBK.registerKp) jobs.push(MPBK.registerKp(info));
         return Promise.all(jobs.map(function (j) { return j.catch(function () {}); }));

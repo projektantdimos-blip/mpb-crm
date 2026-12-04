@@ -288,7 +288,7 @@
   var known = { tasks: {}, leads: {} };
   C.known = known;
   var TASK_KEYS = ["customer", "address", "contractNo", "workType", "startDate", "dueDate", "stage", "deadline", "siteContact", "siteContactPhone", "comment", "closed", "manager"];
-  var LEAD_KEYS = ["date", "customer", "contact", "phoneEmail", "funnel", "object", "essence", "amount", "status", "lastContact", "owner", "comment"];
+  var LEAD_KEYS = ["date", "customer", "contact", "phoneEmail", "funnel", "object", "essence", "amount", "status", "lastContact", "owner", "comment", "nextAction", "nextActionDate", "issuedQuote"];
   var LABELS = { customer: "Заказчик", address: "Адрес", contractNo: "Договор", workType: "Вид работ", startDate: "Начало", dueDate: "Срок договора", stage: "Этап", deadline: "Дедлайн этапа", siteContact: "Контакт на объекте", siteContactPhone: "Телефон", comment: "Комментарий", closed: "Закрыта", manager: "Ответственный за заказчика",
     date: "Дата заявки", contact: "Контакт", phoneEmail: "Телефон / Email", funnel: "Воронка", object: "Объект", essence: "Суть", amount: "Сумма", status: "Статус", lastContact: "Последний контакт", owner: "Кто выставил" };
   function pick(o, keys) { var r = {}; keys.forEach(function (k) { if (o && o[k] !== undefined) r[k] = o[k]; }); return r; }

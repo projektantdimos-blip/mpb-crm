@@ -601,7 +601,10 @@
       if(!window.MPBP || !MPBP.kpDraft){setKpMsg("Модуль КП не загружен — обновите страницу","err");return;}
       var kc=window.__kpc; if(!kc){setKpMsg("Конструктор КП не загружен — обновите страницу","err");return;}
       var old=kp.textContent; kp.disabled=true; kp.textContent="Собираю КП…"; setKpMsg("Собираю КП по прайсу…");
-      MPBP.kpDraft(ctx).then(function(k){
+      var client = window.MPBK ? MPBK.summary(t.title, t.peer) : Promise.resolve(null);
+      client.then(function(match){
+        return MPBP.kpDraft(ctx, match && match.why !== "по похожему названию" && match.c && match.c.name);
+      }).then(function(k){
         if(!k || k.error){ setKpMsg((k&&k.error)||"ИИ не собрал КП","err"); return; }
         if(k.empty){ setKpMsg("ИИ не понял, какие услуги включить — уточните услуги и цены","err"); return; }
         if(!k.ok){ setKpMsg("Не хватает: "+((k.missing||[]).slice(0,6).join("; ")),"err"); return; }
@@ -636,7 +639,12 @@
       b.onclick=function(){
         var f=fs[+b.dataset.ks]; b.disabled=true;
         b64(f.blob).then(function(data){ return window.__chatSendFile(t.id, k.text||"", f.name, data, f.blob.type||"application/pdf"); })
-          .then(function(){ notify("Отправлено: "+f.name); })
+          .then(function(){
+            notify("Отправлено: "+f.name);
+            return MPBK.registerKp({model: window.__kpc.modelFor(k.saved), name:k.saved.object,
+              address:k.saved.address, total:k.total, num:k.saved.num, phone:t.peer || ""})
+              .catch(function(e){notify("Файл отправлен. Ошибка записи КП: "+e);});
+          })
           .catch(function(e){ b.disabled=false; notify("Не отправлено: "+e); });
       };
     });

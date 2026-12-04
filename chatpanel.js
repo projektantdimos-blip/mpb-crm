@@ -267,7 +267,7 @@
     var text = kc.textFor(saved);
     if (!confirm("Отправить КП в диалог «" + (t.title || t.peer) + "» (текст и PDF)?\n\n" + text.slice(0, 380) + (text.length > 380 ? "…" : ""))) return;
     s.busy = true; redraw();
-    var info = { name: s.object, address: s.address, total: total(s), num: s.num, phone: t.peer || "", owner: (window.MPBC && MPBC.me && MPBC.me.name) || "" };
+    var info = { model: kc.modelFor(saved), name: s.object, address: s.address, total: total(s), num: s.num, phone: t.peer || "", owner: (window.MPBC && MPBC.me && MPBC.me.name) || "" };
     kc.pdf(saved).then(function (pdf) { return b64(pdf.blob).then(function (data) { return window.__chatSendFile(t.id, text, pdf.name, data); }); })
       .then(function () {
         U.toast("КП отправлено в диалог: сообщение и PDF");
