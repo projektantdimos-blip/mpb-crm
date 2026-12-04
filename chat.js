@@ -578,6 +578,7 @@
       '<h6>Подготовить КП с ИИ</h6>'+
       '<textarea id="kpCtx" placeholder="Уточнения к переписке: услуги, количество, цены" style="width:100%;box-sizing:border-box;min-height:46px;padding:8px;border:1px solid rgba(120,130,150,.35);border-radius:8px;font:inherit;font-size:13px;margin-bottom:6px;resize:vertical"></textarea>'+
       '<div id="kpMsg" style="display:none;font-size:.8rem;line-height:1.35;margin:0 0 8px;padding:7px 9px;border-radius:8px;background:rgba(120,130,150,.08);white-space:pre-line"></div>'+
+      window.managerFieldHint("Уточнения к КП","Укажите объём и особые условия. Сверьте предложенные ИИ услуги и цены с запросом клиента перед отправкой.")+
       '<button class="x-btn primary cp-w" id="kpGo2" style="width:100%">Подготовить черновик КП</button>'+
       '<h6>✨ Предложить ответ</h6>'+
       '<textarea id="aiCtx" placeholder="Ваш посыл: что сказать клиенту" style="width:100%;box-sizing:border-box;min-height:46px;padding:8px;border:1px solid rgba(120,130,150,.35);border-radius:8px;font:inherit;font-size:13px;margin-bottom:6px;resize:vertical"></textarea>'+
@@ -784,7 +785,7 @@
     create.onclick=function(){
       var host=document.getElementById("chatCl");
       create.hidden=true;
-      host.innerHTML='<form class="chat-next"><label>Организация или заказчик<input name="customer" required></label><label>Контактное лицо<input name="contact"></label><label>Телефон / почта<input name="phoneEmail"></label><label>Объект<input name="object"></label><button class="x-btn primary">Сохранить карточку</button><small role="status"></small></form>';
+      host.innerHTML='<form class="chat-next"><label>Организация или заказчик<input name="customer" required></label><label>Контактное лицо<input name="contact"></label><label>Телефон / почта<input name="phoneEmail"></label>'+window.managerFieldHint("Контакты заказчика","Запишите имя и удобный способ связи. Сверьте организацию, если клиент пишет по нескольким объектам.","Анна, по какой почте удобнее согласовать КП?")+'<label>Объект<input name="object"></label><button class="x-btn primary">Сохранить карточку</button><small role="status"></small></form>';
       var form=host.querySelector("form"), fields=form.elements;
       fields.customer.value=name;fields.contact.value=t.title||"";fields.phoneEmail.value=t.peer||"";
       form.onsubmit=async function(e){

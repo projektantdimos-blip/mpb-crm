@@ -1024,6 +1024,7 @@ try { if ((!location.hash || location.hash === "#") && localStorage.getItem("mpb
 globalRouter();
 </script>
 <style>
+.manager-hint{margin:4px 0 12px;font-size:.85rem}.manager-hint summary{color:var(--blue);cursor:pointer;width:fit-content}.manager-hint p{background:var(--blue-l,#edf4fa);padding:9px 12px;border-radius:7px}.manager-hint em{display:block;margin-top:3px}.handoff-check{border:1px solid var(--line);border-radius:8px;margin:12px 0;padding:10px 12px}.handoff-check legend{font-weight:600}.handoff-check small{display:block;margin-left:20px}.kp-flow button:disabled{opacity:.55}
 #kpreg-app .kp-flow .flow-track{display:flex;gap:4px;margin:10px 0}
 #kpreg-app .kp-flow .flow-track span{height:5px;border-radius:4px;background:var(--line,#dbe4ed);flex:1}
 #kpreg-app .kp-flow .flow-track .done{background:#75a7bd}
@@ -1034,7 +1035,7 @@ globalRouter();
 #kpreg-app .kp-flow button{margin:4px 4px 0 0}
 #kpreg-app .kp-flow [role=status]{color:var(--blue)}
 </style>
-<script src="pipeline.js?v=20261204a"></script>
+<script src="pipeline.js?v=20261204hints"></script>
 <script>
 (function(){
 
@@ -2689,7 +2690,7 @@ document.addEventListener('DOMContentLoaded', () => { if (sectionForHash(locatio
 #apiModal button{padding:9px 16px;border-radius:8px;font:inherit;cursor:pointer;border:1px solid #b9c4d0;background:var(--card);color:var(--ink)}
 #apiModal button.ok{background:var(--blue);border-color:var(--blue);color:#fff;font-weight:600}
 </style>
-<script src="chat.js?v=20261204sidecard"></script>
+<script src="chat.js?v=20261204hints"></script>
 <button id="apiGear" title="Настройки подключения" aria-label="Настройки">⚙</button>
 <div id="apiModal"><div class="box">
   <h2>Подключение к таблице</h2>
