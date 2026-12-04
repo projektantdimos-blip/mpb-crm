@@ -303,8 +303,10 @@ textarea{resize:vertical;min-height:64px}
 <style>
 #kpreg-app .kp-work{display:grid;grid-template-columns:minmax(200px,30%) minmax(0,1fr);gap:16px;align-items:start}
 .kp-work-activity{display:grid;grid-template-columns: minmax(0,1.5fr) minmax(150px,1fr);gap:12px;align-items:start}@media(max-width:1150px){.kp-work-activity{display:block}}.kp-queue h3{font-size:.86rem;color:var(--muted)}.kp-choice{display:block;width:100%;text-align:left;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:11px;padding:12px;margin:6px 0;cursor:pointer}.kp-choice small{display:block;margin-top:4px;color:var(--muted)}.kp-choice[aria-pressed=true]{background:var(--blue-l);border-color:var(--blue)}.kp-services{width:100%;border-collapse:collapse}.kp-services td,.kp-services th{text-align:left;padding:8px;border-bottom:1px solid var(--line)}.kp-services td:last-child{text-align:right}#kp-work-detail summary{cursor:pointer;color:var(--blue);padding:10px 0}
-#kpreg-app .kp-choice.kp-overdue{background:var(--bad-l);border-color:var(--bad)}
-#kpreg-app .kp-choice.kp-overdue .kp-age{color:var(--bad);font-weight:700}
+#kpreg-app .kp-choice.kp-overdue{background:#ad2532;color:#fff;border-color:#911a26}
+#kpreg-app .kp-choice.kp-overdue small{color:#fff}
+#kpreg-app .kp-choice.kp-overdue[aria-pressed=true]{background:#921d29;box-shadow:inset 4px 0 #fff;outline:2px solid #921d29;outline-offset:1px}
+#kpreg-app .kp-choice.kp-overdue .kp-age{color:white;font-weight:700}
 #kpreg-app .kp-choice[aria-pressed=true]{box-shadow:inset 4px 0 var(--blue)}
 .kp-queue{max-height:calc(100dvh - 40px);overflow-y:auto;overscroll-behavior:contain}
 #kp-work-detail{scroll-margin-top:12px}
@@ -323,7 +325,9 @@ textarea{resize:vertical;min-height:64px}
 <div class="main">
 <div class="subnavM" id="subnavM"></div>
 <div id="tasks-app"><div class="loading">Загрузка…</div></div>
-<div id="kpreg-app" style="display:none"></div>
+<section id="sales-workspace" hidden><header class="top"><div class="brand"><div><h1>Клиенты и КП</h1></div></div></header>
+<nav class="toolbar" aria-label="Клиенты и КП" style="margin:12px 24px"><div class="tabs"><a class="tab" href="#/kpreg/">Все КП</a><a class="tab" href="#/clients">Все клиенты</a></div></nav>
+<div id="kpreg-app" style="display:none"></div><div id="clients-app" style="display:none"></div></section>
 <div id="kpc-app" class="kpc-scope" style="display:none"></div>
 <div id="chat-app" style="display:none"></div>
 <div id="dash-app" style="display:none"></div>
@@ -334,7 +338,6 @@ textarea{resize:vertical;min-height:64px}
 <div id="me-app" style="display:none"></div>
 <div id="auto-app" style="display:none"></div>
 <div id="stages-app" style="display:none"></div>
-<div id="clients-app" style="display:none"></div>
 <div id="pay-app" style="display:none"></div>
 <div id="ai-app" style="display:none"></div>
 <div id="supplies-app" style="display:none"></div>
@@ -849,10 +852,10 @@ function renderTopNav(){
   var own = { supplies:1, tasks:1, dash:1, cal:1, my:1, chat:1, to:1, team:1, log:1, me:1, auto:1, stages:1, clients:1, pay:1, ai:1 };
   var pa = own[cur] ? cur : "commerce";
   var b = function(go, ic, t, on){ return '<button data-goto="'+go+'" class="'+(on?"active":"")+'">'+icon(ic)+'<span>'+t+'</span></button>'; };
-  var sub = '<div class="sub">'+b("#/kpreg/","list","Реестр КП",cur==="kpreg")+b("#/kpc","calc","Конструктор КП",cur==="kpc")+b("#/contracts","file","Договоры",cur==="contracts")+'</div>';
+  var sub = '<div class="sub">'+b("#/kpc","calc","Конструктор КП",cur==="kpc")+b("#/contracts","file","Договоры",cur==="contracts")+'</div>';
   document.getElementById("topnav").innerHTML =
     '<div class="nav-label">Работа</div>' + b("#/","tasks","Задачи",pa==="tasks") + b("#/my","bell","Мои задачи",pa==="my") + b("#/supplies","layers","Поставки оборудования",pa==="supplies")
-    + '<div class="nav-label">Клиенты и продажи</div>' + b("#/clients","users","Клиенты",pa==="clients") + b("#/kpreg/","briefcase","Коммерция",pa==="commerce") + (pa==="commerce" ? sub : "") + b("#/to","wrench","ТО МПБ",pa==="to") + (window.MPBC && MPBC.me && MPBC.me.role === "admin" ? b("#/pay","wallet","Оплаты",pa==="pay") : "")
+    + '<div class="nav-label">Клиенты и продажи</div>' + b("#/kpreg/","users","Клиенты и КП",pa==="clients" || pa==="commerce") + (pa==="commerce" || pa==="clients" ? sub : "") + b("#/to","wrench","ТО МПБ",pa==="to") + (window.MPBC && MPBC.me && MPBC.me.role === "admin" ? b("#/pay","wallet","Оплаты",pa==="pay") : "")
     + '<div class="nav-label">Общение</div>' + b("#/team","team","Команда",pa==="team") + b("#/chat","chat","Переписка",pa==="chat")
     + '<button data-notif="1">'+icon("bell")+'<span>Уведомления</span></button>'
     + '<div class="nav-label">Система</div>' + b("#/auto","zap","Автоматизация",pa==="auto") + b("#/stages","layers","Этапы и сроки",pa==="stages") + b("#/log","history","Журнал изменений",pa==="log") + b("#/me","user","Личный кабинет",pa==="me");
@@ -860,8 +863,8 @@ function renderTopNav(){
   document.getElementById("bottomnav").innerHTML =
     bn("#/","tasks","Задачи",pa==="tasks") + bn("#/team","team","Команда",pa==="team") + bn("#/chat","chat","Переписка",pa==="chat")
     + '<button data-more="1">'+icon("menu")+'Ещё</button>';
-  document.getElementById("subnavM").innerHTML = pa==="commerce"
-    ? [["#/kpreg/","Реестр КП","kpreg"],["#/kpc","Конструктор КП","kpc"],["#/contracts","Договоры","contracts"]].map(function(x){ return '<button data-goto="'+x[0]+'" class="tab '+(cur===x[2]?"active":"")+'">'+x[1]+'</button>'; }).join("")
+  document.getElementById("subnavM").innerHTML = (pa==="commerce" || pa==="clients")
+    ? [["#/kpreg/","Клиенты и КП","kpreg"],["#/kpc","Конструктор КП","kpc"],["#/contracts","Договоры","contracts"]].map(function(x){ return '<button data-goto="'+x[0]+'" class="tab '+(cur===x[2]?"active":"")+'">'+x[1]+'</button>'; }).join("")
     : "";
   document.querySelectorAll("#topnav button[data-goto], #bottomnav button[data-goto], #subnavM button").forEach(function(btn){
     btn.onclick = function(){ location.hash = btn.dataset.goto; };
@@ -943,6 +946,13 @@ function globalRouter(){
   renderTopNav();
   var sec = sectionForHash(location.hash);
   document.getElementById("tasks-app").style.display = (sec === "tasks") ? "block" : "none";
+  var workspace = document.getElementById("sales-workspace");
+  workspace.hidden = sec !== "kpreg" && sec !== "clients";
+  workspace.querySelectorAll("nav .tab").forEach(function(tab){
+    var active = tab.hash === (sec === "clients" ? "#/clients" : "#/kpreg/");
+    tab.classList.toggle("active", active);
+    if(active) tab.setAttribute("aria-current","page"); else tab.removeAttribute("aria-current");
+  });
   document.getElementById("kpreg-app").style.display = (sec === "kpreg") ? "block" : "none";
   document.getElementById("kpc-app").style.display = (sec === "kpc") ? "block" : "none";
   if (sec === "kpc" && window.__kpcInit) window.__kpcInit();
@@ -1195,6 +1205,17 @@ function renderDetail(lead, isNew, panel){
     + '</div>'
     + '</div></div>';
 
+  if (panel && window.MPBK && MPBK.showCustomer) {
+    var profile = document.createElement("details");
+    profile.innerHTML = '<summary>Карточка клиента · контакты, договоры и все КП</summary><div class="cl2-card"></div>';
+    app.firstElementChild.appendChild(profile);
+    profile.ontoggle = function(){
+      if (profile.open) MPBK.showCustomer(profile.lastElementChild, l.customer, function(row){
+        var linked = cache.leads.find(function(x){return x.row === row;});
+        if (linked) renderDetail(linked,false); else location.hash="#/kpreg/lead/"+row;
+      });
+    };
+  }
   if (panel) {
     var history = l.contactHistory && l.contactHistory.length ? l.contactHistory :
       (l.lastContact ? [{date:l.lastContact}] : []);
@@ -1251,6 +1272,7 @@ function renderDetail(lead, isNew, panel){
     setBusy(true, "Сохраняю…");
     var p = isNew ? callServer("api_kpregCreate", data) : callServer("api_kpregSave", l.row, data);
     p.then(function(res){                                    // остаёмся в заявке: новая — открывается, изменённая — перечитывается
+      if (window.MPBK) MPBK.invalidate();
       var row = isNew ? (res && res.row) : l.row;
       if (!row) { location.hash = "#/kpreg/"; return; }       // таблица не вернула номер — как раньше, к реестру
       if (isNew) { leadSavedFlash = true; location.hash = "#/kpreg/lead/" + row; return; }
@@ -2658,11 +2680,11 @@ document.addEventListener('DOMContentLoaded', () => { if (sectionForHash(locatio
 </script>
 <script src="crm.js?v=20261204a"></script>
 <script>["login","logout","ready"].forEach(function(event){MPBC.on(event,function(){renderSupplies(sectionForHash(location.hash)==="supplies" && !isEngineer());});});</script>
-<script src="extras.js?v=20261204s"></script>
+<script src="extras.js?v=20261204c"></script>
 <script src="team.js?v=20261130a"></script>
 <script src="auto.js?v=20261130a"></script>
 <script src="stages.js?v=20261130a"></script>
-<script src="clients.js?v=20261204a"></script>
+<script src="clients.js?v=20261204c"></script>
 <script src="pay.js?v=20261130a"></script>
 <script src="ai.js?v=20261204a"></script>
 <script src="kpv.js?v=20261204a"></script>

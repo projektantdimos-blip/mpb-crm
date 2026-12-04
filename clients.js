@@ -253,7 +253,15 @@
     })[0];
     return found || null;
   }
-  function cardInto(card, c) {
+  K.showCustomer = function(card, name, openLead){
+    card.textContent = "Загрузка данных клиента…";
+    load(false).then(function(){
+      if (!card.isConnected) return;
+      var c = S.by[norm(name)];
+      if(c) cardInto(card,c,openLead); else card.textContent="Данные клиента не найдены";
+    }).catch(function(e){if(card.isConnected)card.textContent="Не удалось загрузить клиента: "+e;});
+  };
+  function cardInto(card, c, openLead) {
     var mydups = S.dups.filter(function (d) { return d.keys.indexOf(c.key) >= 0; }), others = [];
     mydups.forEach(function (d) { d.clients.forEach(function (x) { if (x.key !== c.key && others.indexOf(x) < 0) others.push(x); }); });
     var cons = Object.keys(c.contacts).map(function (k) { return c.contacts[k]; });
@@ -262,7 +270,7 @@
     var tags = {}; c.tasks.forEach(function (t) { if (t.workType) tags[t.workType] = 1; });
     var rel = function (h, b) { return '<div class="rel"><h6>' + h + "</h6>" + b + "</div>"; };
     var li = function (go, icn, main, sub) { return '<div class="li" data-go="' + go + '">' + ic(icn) + "<div><b>" + main + "</b>" + (sub ? "<small>" + sub + "</small>" : "") + "</div></div>"; };
-    var leadsH = c.leads.slice().sort(function (a, b) { return String(b.date).localeCompare(String(a.date)); }).slice(0, 5).map(function (l) { return li("#/kpreg/lead/" + l.row, "file", "КП № " + (l.row - 1) + " · " + E(l.object || "заявка"), E(l.status || "") + (+l.amount ? " · " + money(+l.amount) : "")); }).join("") || '<p class="hint2">Нет</p>';
+    var leadsH = c.leads.slice().sort(function (a, b) { return String(b.date).localeCompare(String(a.date)); }).map(function (l) { var nums = String(l.essence || "").match(/КП\s*№\s*\d+/gi); return li("#/kpreg/lead/" + l.row, "file", E(nums ? nums.join(", ") : "Заявка № " + (l.row - 1)) + " · " + E(l.object || "заявка"), E(l.status || "") + (+l.amount ? " · " + money(+l.amount) : "")); }).join("") || '<p class="hint2">Нет</p>';
     var tasksH = c.tasks.filter(function (t) { return !t.closed; }).slice(0, 5).map(function (t) { return li("#/task/" + t.row, "tasks", E(t.workType || "Работа") + " · " + E(t.address || ""), E(t.stage || "") + (t.deadline ? " · срок " + dmy(t.deadline) : "")); }).join("") || '<p class="hint2">Нет активных</p>';
     var contrH = c.tasks.filter(function (t) { return t.contractNo; }).slice(0, 4).map(function (t) { return li("#/task/" + t.row, "briefcase", "№ " + E(t.contractNo) + " · " + E(t.workType || ""), t.closed ? "выполнен" : "в работе"); }).join("") || '<p class="hint2">Нет</p>';
     card.innerHTML = '<div class="x-panel pad"><div class="cl2-hd"><span class="cl2-av lg">' + E((c.name.replace(/[^A-Za-zА-Яа-я0-9]/, "").charAt(0) || "?").toUpperCase()) + '</span><div class="cl2-hdt"><h2>' + E(c.name) + "</h2><p>" + E(kindOf(c)) + (c.people.length ? " · ответственный: " + E(c.people.join(", ")) : "") + "</p>"
@@ -276,19 +284,19 @@
       + '<div class="cl2-two"><div class="x-panel pad"><h3>История</h3><p class="x-sub">Все события по клиенту в одной ленте</p><div class="tl">' + timeline(c) + "</div></div>"
       + '<div class="x-panel pad"><h3>Связанное</h3><p class="x-sub">' + (cons.length ? "Контакт: " + cons.slice(0, 2).map(function (k) { return E(k.name || "") + (k.text ? " · " + link(k.text) : ""); }).join("; ") : "Контактов нет") + "</p>"
       + rel("Заявки и КП", leadsH) + rel("Договоры", contrH) + rel("Задачи", tasksH) + "</div></div>";
-    $("clInnSave").onclick = function () {
-      var v = $("clInn").value.replace(/\D/g, "");
+    card.querySelector("#clInnSave").onclick = function () {
+      var v = card.querySelector("#clInn").value.replace(/\D/g, "");
       if (v && v.length !== 10 && v.length !== 12) { U.toast("ИНН — 10 цифр (организация) или 12 (ИП)"); return; }
-      metaSave(c, v).then(function (where) { S.at = 0; U.toast(v ? (where === "sheet" ? "ИНН сохранён в таблице (лист «КЛИЕНТЫ»)" : "ИНН сохранён на мосте (лист «КЛИЕНТЫ» в таблице не подключён)") : "ИНН очищен"); return load(true); }).then(function () { location.hash = "#/clients/" + encodeURIComponent(c.key); paint(); }).catch(function (e) { U.toast(String(e)); });
-    };    card.querySelectorAll("[data-go]").forEach(function (r) { r.onclick = function () { location.hash = r.dataset.go; }; });
-    $("clMsg").onclick = function () {
+      metaSave(c, v).then(function (where) { S.at = 0; U.toast(v ? (where === "sheet" ? "ИНН сохранён в таблице (лист «КЛИЕНТЫ»)" : "ИНН сохранён на мосте (лист «КЛИЕНТЫ» в таблице не подключён)") : "ИНН очищен"); return load(true); }).then(function () { if(openLead){if(card.isConnected)cardInto(card,S.by[c.key] || c,openLead);}else{location.hash = "#/clients/" + encodeURIComponent(c.key); paint();} }).catch(function (e) { U.toast(String(e)); });
+    };    card.querySelectorAll("[data-go]").forEach(function (r) { r.onclick = function () { if(openLead && r.dataset.go.startsWith("#/kpreg/lead/")) openLead(Number(r.dataset.go.split("/").pop())); else location.hash = r.dataset.go; }; });
+    card.querySelector("#clMsg").onclick = function () {
       var th = threadFor(c);
       if (th) location.hash = "#/chat?t=" + encodeURIComponent(th.id);
       else U.toast("Диалога с этим клиентом ещё нет — он появится после первого сообщения");
     };
-    $("clKp").onclick = function () { kpPicker(c); };
-    var mg = $("clMerge"); if (mg) mg.onclick = function () { mergeDlg(mydups[0]); };
-    aiPanel(c);
+    card.querySelector("#clKp").onclick = function () { kpPicker(c); };
+    var mg = card.querySelector("#clMerge"); if (mg) mg.onclick = function () { mergeDlg(mydups[0]); };
+    aiPanel(c,card);
   }
   /* ИИ: «Что с этим клиентом?» — сводка по задачам, заявкам, КП, ТО и переписке (последняя хранится на мосте) */
   function aiPayload(c) {
@@ -303,8 +311,8 @@
       tasks: c.tasks.slice(0, 60).map(function (t) { return { row: t.row, workType: cut(t.workType, 200), address: cut(t.address, 300), stage: cut(t.stage, 120), deadline: cut(t.deadline, 30), startDate: cut(t.startDate, 30), closed: !!t.closed, contractNo: cut(t.contractNo, 60), manager: cut(t.manager, 80), responsible: cut(t.responsible, 80), comment: cut(t.comment, 3000) }; }),
       leads: c.leads.slice(0, 60).map(function (l) { return { row: l.row, date: cut(l.date, 30), status: cut(l.status, 60), object: cut(l.object, 300), essence: cut(l.essence, 3000), amount: +l.amount || 0, owner: cut(l.owner, 80), lastContact: cut(l.lastContact, 30), comment: cut(l.comment, 3000) }; }) };
   }
-  function aiPanel(c) {
-    var box = $("clAi"); if (!box) return;
+  function aiPanel(c,card) {
+    var box = card.querySelector("#clAi"); if (!box) return;
     if (!(window.MPBC && MPBC.loggedIn && MPBC.loggedIn())) { box.remove(); return; }
     function head(btn) { return '<div class="cl2-aih"><div><h3>' + ic("zap") + " Что с этим клиентом?</h3><p class=\"x-sub\">ИИ собирает задачи, заявки, КП, ТО и переписку в короткую сводку</p></div>" + btn + "</div>"; }
     function paint(n) {
@@ -321,16 +329,16 @@
       wire();
     }
     function wire() {
-      var go = $("clAiGo"); if (!go) return;
+      var go = box.querySelector("#clAiGo"); if (!go) return;
       go.onclick = function () {
         go.disabled = true; go.textContent = "ИИ собирает сводку…";
-        MPBC.call("/ai/client", { body: aiPayload(c) }).then(function (r) { if ($("clAi") === box) paint(r.note); })
+        MPBC.call("/ai/client", { body: aiPayload(c) }).then(function (r) { if (box.isConnected) paint(r.note); })
           .catch(function (e) { go.disabled = false; go.innerHTML = ic("zap") + "Собрать сводку"; U.toast(String(e)); });
       };
     }
     box.innerHTML = head("");
     MPBC.call("/ai/client?key=" + encodeURIComponent(c.key)).then(function (r) {
-      if ($("clAi") !== box) return;
+      if (!box.isConnected) return;
       if (!r.configured) { box.remove(); return; }
       paint(r.note);
     }).catch(function () { box.remove(); });                  // мост без ИИ или старый — блок не показываем
