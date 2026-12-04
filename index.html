@@ -334,6 +334,7 @@ textarea{resize:vertical;min-height:64px}
 <div id="clients-app" style="display:none"></div>
 <div id="pay-app" style="display:none"></div>
 <div id="ai-app" style="display:none"></div>
+<div id="supplies-app" style="display:none"></div>
 <div id="price-app" style="display:none"></div>
 <div id="contracts-app" style="display:none">
   <div style="padding:8px 16px;font-size:.85rem;color:var(--muted);display:flex;gap:12px;flex-wrap:wrap;align-items:center;background:var(--card);border-bottom:1px solid var(--line)">
@@ -800,7 +801,7 @@ function renderDetail(task, isNew){
 }
 
 function sectionForHash(h){
-  if (h.indexOf("#/price") === 0) return "price";
+  if (h.indexOf("#/supplies") === 0) return "supplies";
   if (h.indexOf("#/kpreg") === 0) return "kpreg";
   if (h.indexOf("#/kpc") === 0) return "kpc";
   if (h.indexOf("#/contracts") === 0) return "contracts";
@@ -842,12 +843,12 @@ function renderTopNav(){
     return;
   }
   document.body.classList.toggle("shell", cur === "chat" || cur === "team");
-  var own = { tasks:1, dash:1, cal:1, my:1, chat:1, to:1, team:1, log:1, me:1, auto:1, stages:1, clients:1, pay:1, ai:1 };
+  var own = { supplies:1, tasks:1, dash:1, cal:1, my:1, chat:1, to:1, team:1, log:1, me:1, auto:1, stages:1, clients:1, pay:1, ai:1 };
   var pa = own[cur] ? cur : "commerce";
   var b = function(go, ic, t, on){ return '<button data-goto="'+go+'" class="'+(on?"active":"")+'">'+icon(ic)+'<span>'+t+'</span></button>'; };
-  var sub = '<div class="sub">'+b("#/kpreg/","list","Реестр КП",cur==="kpreg")+b("#/kpc","calc","Конструктор КП",cur==="kpc")+b("#/price","list","Прайс",cur==="price")+b("#/contracts","file","Договоры",cur==="contracts")+'</div>';
+  var sub = '<div class="sub">'+b("#/kpreg/","list","Реестр КП",cur==="kpreg")+b("#/kpc","calc","Конструктор КП",cur==="kpc")+b("#/contracts","file","Договоры",cur==="contracts")+'</div>';
   document.getElementById("topnav").innerHTML =
-    '<div class="nav-label">Работа</div>' + b("#/","tasks","Задачи",pa==="tasks") + b("#/my","bell","Мои задачи",pa==="my")
+    '<div class="nav-label">Работа</div>' + b("#/","tasks","Задачи",pa==="tasks") + b("#/my","bell","Мои задачи",pa==="my") + b("#/supplies","layers","Поставки оборудования",pa==="supplies")
     + '<div class="nav-label">Клиенты и продажи</div>' + b("#/clients","users","Клиенты",pa==="clients") + b("#/kpreg/","briefcase","Коммерция",pa==="commerce") + (pa==="commerce" ? sub : "") + b("#/to","wrench","ТО МПБ",pa==="to") + (window.MPBC && MPBC.me && MPBC.me.role === "admin" ? b("#/pay","wallet","Оплаты",pa==="pay") : "")
     + '<div class="nav-label">Общение</div>' + b("#/team","team","Команда",pa==="team") + b("#/chat","chat","Переписка",pa==="chat")
     + '<button data-notif="1">'+icon("bell")+'<span>Уведомления</span></button>'
@@ -857,7 +858,7 @@ function renderTopNav(){
     bn("#/","tasks","Задачи",pa==="tasks") + bn("#/team","team","Команда",pa==="team") + bn("#/chat","chat","Переписка",pa==="chat")
     + '<button data-more="1">'+icon("menu")+'Ещё</button>';
   document.getElementById("subnavM").innerHTML = pa==="commerce"
-    ? [["#/kpreg/","Реестр КП","kpreg"],["#/kpc","Конструктор КП","kpc"],["#/price","Прайс","price"],["#/contracts","Договоры","contracts"]].map(function(x){ return '<button data-goto="'+x[0]+'" class="tab '+(cur===x[2]?"active":"")+'">'+x[1]+'</button>'; }).join("")
+    ? [["#/kpreg/","Реестр КП","kpreg"],["#/kpc","Конструктор КП","kpc"],["#/contracts","Договоры","contracts"]].map(function(x){ return '<button data-goto="'+x[0]+'" class="tab '+(cur===x[2]?"active":"")+'">'+x[1]+'</button>'; }).join("")
     : "";
   document.querySelectorAll("#topnav button[data-goto], #bottomnav button[data-goto], #subnavM button").forEach(function(btn){
     btn.onclick = function(){ location.hash = btn.dataset.goto; };
@@ -919,7 +920,22 @@ function fitToFrame(tf){
     if (w.ResizeObserver) new w.ResizeObserver(function(){ toFrameFit(tf); }).observe(w.document.body);
   } catch (e) { tf.style.height = "calc(100vh - 110px)"; tf.setAttribute("scrolling", "auto"); }   // не получилось — как раньше, со своей прокруткой
 }
+function renderSupplies(active){
+  var host = document.getElementById("supplies-app");
+  host.style.display = active ? "block" : "none";
+  if (!active || !(window.MPBC && MPBC.loggedIn())) {
+    host.textContent = active ? "Для просмотра поставок войдите в СРМ." : "";
+    return;
+  }
+  if (host.querySelector("iframe")) return;
+  var frame = document.createElement("iframe");
+  frame.src = "supply-preview.html?shared=1&v=20261204s";
+  frame.title = "Реестр поставок оборудования";
+  frame.style.cssText = "width:100%;height:calc(100dvh - 60px);border:0";
+  host.replaceChildren(frame);
+}
 function globalRouter(){
+  if (location.hash.startsWith("#/price")) { location.replace("#/kpc"); return; }
   if (isEngineer() && !ENGINEER_SECTIONS[sectionForHash(location.hash)]) { location.replace("#/to"); return; }
   renderTopNav();
   var sec = sectionForHash(location.hash);
@@ -949,6 +965,7 @@ function globalRouter(){
   document.getElementById("ai-app").style.display = (sec === "ai") ? "block" : "none";
   if (sec === "ai" && window.MPBAI) window.MPBAI.render();
   if (sec === "clients" && window.MPBK && window.MPBK.render) window.MPBK.render();
+  renderSupplies(sec === "supplies");
   document.getElementById("price-app").style.display = (sec === "price") ? "block" : "none";
   if (sec === "price" && window.MPBP && window.MPBP.render) window.MPBP.render();
   if ((sec === "team" || sec === "log" || sec === "me" || sec === "auto") && window.MPBT && window.MPBT.render) window.MPBT.render(sec);
@@ -2712,7 +2729,8 @@ document.addEventListener('DOMContentLoaded', () => { if (sectionForHash(locatio
 })();
 </script>
 <script src="crm.js?v=20261204a"></script>
-<script src="extras.js?v=20261130a"></script>
+<script>["login","logout","ready"].forEach(function(event){MPBC.on(event,function(){renderSupplies(sectionForHash(location.hash)==="supplies" && !isEngineer());});});</script>
+<script src="extras.js?v=20261204s"></script>
 <script src="team.js?v=20261130a"></script>
 <script src="auto.js?v=20261130a"></script>
 <script src="stages.js?v=20261130a"></script>
