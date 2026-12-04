@@ -345,6 +345,16 @@
       if (b && b.classList.contains("cimg") && imgCache[b.getAttribute("data-fid")] && imgCache[b.getAttribute("data-fid")] !== "pending") { lightbox(imgCache[b.getAttribute("data-fid")], b.getAttribute("data-name")); return; }
       if (b) openFile(b.getAttribute("data-fid"), b.getAttribute("data-name"), b.getAttribute("data-mime"));
     };
+    if (window.ResizeObserver) {
+      const field = el.text, thread = field.closest(".chat-thread");
+      let width, height;
+      const observer = new ResizeObserver(function () {
+        if (!field.isConnected) { observer.disconnect(); return; }
+        if (width === field.clientWidth && height === thread.clientHeight) return;
+        width = field.clientWidth; height = thread.clientHeight; growText();
+      });
+      observer.observe(thread); observer.observe(field);
+    }
     el.text.addEventListener("input", function () { growText(); if (st.sel) draftSet(st.sel, el.text.value); });
     el.msgs.addEventListener("scroll", function () { if (el.msgs.scrollTop < 120 && st.more && !st.loadingOld && st.sel) loadOlder(); }, { passive: true });
     el.text.onkeydown = function (e) { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); sendMsg(); } };
@@ -592,7 +602,14 @@
       if(!window.MPBC||!MPBC.call){notify("Нет связи с мостом — обновите страницу");return;}
       var old=ai.textContent; ai.disabled=true; ai.textContent="Генерирую…";
       MPBC.call("/ai/thread/"+encodeURIComponent(t.id)+"/draft",{method:"POST",body:{hint:ctx,who:""}})
-        .then(function(r){ if(!ai.isConnected)return; if(el.text){el.text.value=(r&&r.text)||""; el.text.focus();} notify("ИИ предложил ответ — отредактируйте и отправьте"); })
+        .then(function(r){ if(!ai.isConnected)return; if(el.text){
+          el.wrap.classList.remove("show-info");
+          el.text.value=(r&&r.text)||"";
+          el.text.dispatchEvent(new Event("input",{bubbles:true}));
+          el.text.focus();
+          el.text.setSelectionRange(0,0);
+          el.text.scrollTop=0;
+        } notify("ИИ предложил ответ — отредактируйте и отправьте"); })
         .catch(function(e){ notify("ИИ: "+e); })
         .then(function(){ ai.disabled=false; ai.textContent=old; });
     };
@@ -1203,9 +1220,15 @@
     return m.id ? ' <button type="button" class="mdel" data-mid="' + m.id + '" title="Убрать сообщение из CRM" aria-label="Удалить">' + IC.trash + "</button>" : "";
   }
   function growText() {
-    if (!el.text) return;
-    el.text.style.height = "auto";
-    el.text.style.height = Math.min(el.text.scrollHeight, Math.round(window.innerHeight * 0.4)) + "px";
+    const field = el.text;
+    if (!field || !field.clientWidth) return;
+    field.style.height = "0px";
+    const border = field.offsetHeight - field.clientHeight;
+    const thread = field.closest(".chat-thread");
+    const occupied = thread.offsetHeight - el.msgs.offsetHeight - field.offsetHeight;
+    const available = Math.max(46, thread.clientHeight - occupied - 12);
+    field.style.setProperty("max-height", available + "px", "important");
+    field.style.height = Math.min(field.scrollHeight + border, available) + "px";
   }
   function showFileBar() {
     if (!el.fileBar) return;
