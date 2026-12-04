@@ -575,13 +575,13 @@
   function notify(msg){ try{ var U=window.MPBT&&MPBT.util; if(U&&U.toast)U.toast(msg); }catch(e){} }
   function aiInfoHtml(){
     return '<div style="margin-top:12px;padding-top:10px;border-top:1px solid rgba(120,130,150,.25)">'+
+      '<h6>Подготовить КП с ИИ</h6>'+
+      '<textarea id="kpCtx" placeholder="Уточнения к переписке: услуги, количество, цены" style="width:100%;box-sizing:border-box;min-height:46px;padding:8px;border:1px solid rgba(120,130,150,.35);border-radius:8px;font:inherit;font-size:13px;margin-bottom:6px;resize:vertical"></textarea>'+
+      '<div id="kpMsg" style="display:none;font-size:.8rem;line-height:1.35;margin:0 0 8px;padding:7px 9px;border-radius:8px;background:rgba(120,130,150,.08);white-space:pre-line"></div>'+
+      '<button class="x-btn primary cp-w" id="kpGo2" style="width:100%">Подготовить черновик КП</button>'+
       '<h6>✨ Предложить ответ</h6>'+
       '<textarea id="aiCtx" placeholder="Ваш посыл: что сказать клиенту" style="width:100%;box-sizing:border-box;min-height:46px;padding:8px;border:1px solid rgba(120,130,150,.35);border-radius:8px;font:inherit;font-size:13px;margin-bottom:6px;resize:vertical"></textarea>'+
       '<button class="x-btn primary cp-w" id="aiGo" style="width:100%;margin-bottom:12px">Предложить ответ</button>'+
-      '<h6>✨ Разработка КП с ИИ</h6>'+
-      '<textarea id="kpCtx" placeholder="Что посчитать? Например: КП на монтаж АУП" style="width:100%;box-sizing:border-box;min-height:46px;padding:8px;border:1px solid rgba(120,130,150,.35);border-radius:8px;font:inherit;font-size:13px;margin-bottom:6px;resize:vertical"></textarea>'+
-      '<div id="kpMsg" style="display:none;font-size:.8rem;line-height:1.35;margin:0 0 8px;padding:7px 9px;border-radius:8px;background:rgba(120,130,150,.08);white-space:pre-line"></div>'+
-      '<button class="x-btn primary cp-w" id="kpGo2" style="width:100%">Собрать КП (Word + PDF)</button>'+
       '</div>';
   }
   function bindAiInfo(t){
@@ -591,25 +591,30 @@
       if(!window.MPBC||!MPBC.call){notify("Нет связи с мостом — обновите страницу");return;}
       var old=ai.textContent; ai.disabled=true; ai.textContent="Генерирую…";
       MPBC.call("/ai/thread/"+encodeURIComponent(t.id)+"/draft",{method:"POST",body:{hint:ctx,who:""}})
-        .then(function(r){ if(el.text){el.text.value=(r&&r.text)||""; el.text.focus();} notify("ИИ предложил ответ — отредактируйте и отправьте"); })
+        .then(function(r){ if(!ai.isConnected)return; if(el.text){el.text.value=(r&&r.text)||""; el.text.focus();} notify("ИИ предложил ответ — отредактируйте и отправьте"); })
         .catch(function(e){ notify("ИИ: "+e); })
         .then(function(){ ai.disabled=false; ai.textContent=old; });
     };
     if(kp)kp.onclick=function(){
       var ctx=(document.getElementById("kpCtx")||{}).value||"";
-      if(!ctx){setKpMsg("Опишите, что нужно посчитать","err");return;}
+      var conversation=st.msgs.filter(m=>m.direction==="in" || m.direction==="out").slice(-16)
+        .map(m=>(m.direction==="in"?"Клиент: ":"Менеджер: ")+splitMail(m.text || "").main.slice(0,1200)).join("\n").slice(-9500);
+      if(!ctx.trim() && !conversation.trim()){setKpMsg("Добавьте описание услуг для расчёта","err");return;}
+      var previous=document.getElementById("kpOut");if(previous)previous.remove();
+      var request=[conversation && "Переписка по заказу:\n"+conversation,ctx && "Уточнения менеджера:\n"+ctx].filter(Boolean).join("\n\n");
       if(!window.MPBP || !MPBP.kpDraft){setKpMsg("Модуль КП не загружен — обновите страницу","err");return;}
       var kc=window.__kpc; if(!kc){setKpMsg("Конструктор КП не загружен — обновите страницу","err");return;}
       var old=kp.textContent; kp.disabled=true; kp.textContent="Собираю КП…"; setKpMsg("Собираю КП по прайсу…");
       var client = window.MPBK ? MPBK.summary(t.title, t.peer) : Promise.resolve(null);
       client.then(function(match){
-        return MPBP.kpDraft(ctx, match && match.why !== "по похожему названию" && match.c && match.c.name);
+        return MPBP.kpDraft(request, el.info.dataset.customer && kp.isConnected ? el.info.dataset.customer : match && match.why !== "по похожему названию" && match.c && match.c.name);
       }).then(function(k){
+        if(!kp.isConnected)return;
         if(!k || k.error){ setKpMsg((k&&k.error)||"ИИ не собрал КП","err"); return; }
         if(k.empty){ setKpMsg("ИИ не понял, какие услуги включить — уточните услуги и цены","err"); return; }
         if(!k.ok){ setKpMsg("Не хватает: "+((k.missing||[]).slice(0,6).join("; ")),"err"); return; }
-        return Promise.all([kc.pdf(k.saved), kc.docx(k.saved)]).then(function(fs){ kpOut(t,k,fs); setKpMsg("КП собрано — Word и PDF ниже","ok"); });
-      }).catch(function(e){ setKpMsg("КП: "+e,"err"); })
+        return Promise.all([kc.pdf(k.saved), kc.docx(k.saved)]).then(function(fs){ if(!kp.isConnected)return; kpOut(t,k,fs); setKpMsg("Проверьте услуги и итог перед отправкой. Чтобы изменить расчёт, дополните запрос и соберите черновик снова.","ok"); });
+      }).catch(function(e){ if(kp.isConnected)setKpMsg("КП: "+e,"err"); })
         .then(function(){ kp.disabled=false; kp.textContent=old; });
     };
   }
@@ -626,24 +631,33 @@
     if(!box){ box=document.createElement("div"); box.id="kpOut"; host.parentNode.insertBefore(box, host.nextSibling); }
     var isPdf=function(f){ return /pdf/i.test(f.blob.type||"")||/\.pdf$/i.test(f.name); };
     var html='<div style="margin:8px 0 4px;font-size:.8rem;color:var(--muted)">КП № '+esc(String(k.saved.num||"—"))+' · '+Math.round(k.total||0).toLocaleString("ru-RU")+' ₽</div>';
+    var model=window.__kpc.modelFor(k.saved);
+    html+='<div class="cp-facts">'+model.rows.map(function(r){return '<div class="linkcard"><span>'+r.lines.map(esc).join('<br>')+'</span><b>'+r.priceLines.map(esc).join('<br>')+'</b></div>';}).join("")+'</div>';
     html+=fs.map(function(f,i){
       var url=URL.createObjectURL(f.blob), pdf=isPdf(f);
       return '<div style="display:flex;align-items:center;gap:8px;padding:7px 9px;border:1px solid var(--line);border-radius:9px;margin-bottom:5px">'+
         '<span style="font-weight:700;font-size:.7rem;color:#fff;background:'+(pdf?"#d64545":"#2b6cb0")+';border-radius:5px;padding:2px 6px">'+(pdf?"PDF":"DOC")+'</span>'+
         '<span style="flex:1;min-width:0;font-size:.8rem;overflow:hidden;text-overflow:ellipsis">'+esc(f.name)+'</span>'+
         '<a href="'+url+'" download="'+esc(f.name)+'" style="color:var(--blue);font-size:.8rem">Скачать</a>'+
-        '<button type="button" data-ks="'+i+'" style="border:0;border-radius:7px;background:var(--blue);color:#fff;font-size:.78rem;font-weight:700;padding:4px 8px;cursor:pointer">Отправить</button></div>';
+        (t.channel==="site" || t.channel==="avito" ? "" : '<button type="button" class="x-btn ghost" data-ks="'+i+'">Отправить</button>')+'</div>';
     }).join("");
+    if(t.channel==="avito")html+='<button type="button" class="x-btn primary" data-ks="0">Отправить текст КП в Авито</button>';
+    if(t.channel==="site")html+='<small>Для заявки с сайта скачайте КП и направьте его на почту заказчика.</small>';
     box.innerHTML=html;
     box.querySelectorAll("[data-ks]").forEach(function(b){
       b.onclick=function(){
-        var f=fs[+b.dataset.ks]; b.disabled=true;
-        b64(f.blob).then(function(data){ return window.__chatSendFile(t.id, k.text||"", f.name, data, f.blob.type||"application/pdf"); })
+        var f=fs[+b.dataset.ks];
+        var textOnly=t.channel==="avito";
+        if(!confirm("Отправить "+(textOnly?"текст КП":f.name)+" в диалог «"+(t.title||t.peer)+"» на сумму "+Math.round(k.total).toLocaleString("ru-RU")+" ₽?"))return;
+        b.disabled=true;
+        var delivery=textOnly ? window.__chatSend(t.id,k.text) : b64(f.blob).then(function(data){ return window.__chatSendFile(t.id, k.text||"", f.name, data, f.blob.type||"application/pdf"); });
+        delivery
           .then(function(){
-            notify("Отправлено: "+f.name);
+            b.textContent="Отправлено";notify(textOnly?"Текст КП отправлен в Авито":"Отправлено: "+f.name);
             return MPBK.registerKp({model: window.__kpc.modelFor(k.saved), name:k.saved.object,
               address:k.saved.address, total:k.total, num:k.saved.num, phone:t.peer || ""})
-              .catch(function(e){notify("Файл отправлен. Ошибка записи КП: "+e);});
+              .then(function(){if(window.invalidateKpRegistry)window.invalidateKpRegistry();})
+              .catch(function(e){notify("КП отправлено. Ошибка записи в реестр: "+e);});
           })
           .catch(function(e){ b.disabled=false; notify("Не отправлено: "+e); });
       };
@@ -752,33 +766,57 @@
   }
   function renderInfo(t) {
     if (!el.info) return;
-    if (!t) { el.info.innerHTML = '<div class="chat-empty">Выберите диалог слева</div>'; return; }
+    if (!t) { infoKey=null; el.info.innerHTML = '<div class="chat-empty">Выберите диалог слева</div>'; return; }
     var ci = chInfo(t.channel), av = avUrl(t), ini = (t.title || "?").trim().charAt(0).toUpperCase(), name = t.title || t.peer;
-    var previousStep=el.info.querySelector("[data-step-thread]");
+    var panelKey=JSON.stringify([t.id,name,t.peer,t.avatar_ts,av]);
+    if(infoKey===panelKey && el.info.querySelector("#kpGo2"))return;
+    infoKey=panelKey;
+    delete el.info.dataset.customer;
     el.info.innerHTML = '<button class="cp-close" id="cpClose">← К диалогу</button><div class="who"><div class="hava big" style="' + avStyle(ci, av) + '">' + (av ? "" : esc(ini)) + "</div><b>" + esc(name) + '</b><div class="sub">' + esc(t.peer) + '</div><span class="chat-pill" style="background:' + ci.color + '">' + esc(ci.label) + "</span></div>" +
       '<div><h6>Клиент</h6><div id="chatCl"><div class="chat-empty" style="padding:8px">Ищу в задачах и заявках…</div></div></div>' +
-      '<div data-next-slot></div><div><h6>Быстрые действия</h6>' +
+      ' <div><button class="x-btn ghost cp-w" id="qaNew">Создать карточку клиента</button></div>' + aiInfoHtml() + '<div data-next-slot></div><div><h6>Другие действия</h6>' +
       '<a class="linkcard" id="qaKp">' + ic2("file") + "<span><b>Создать КП</b><small>по шаблону или с нуля</small></span></a>" +
-      '<a class="linkcard" id="qaNew">' + ic2("plus") + "<span><b>Создать клиента</b><small>заявка в реестре КП</small></span></a>" +
-      "</div>" + aiInfoHtml();
+      "</div>";
     var slot=el.info.querySelector("[data-next-slot]");
-    if(previousStep && previousStep.dataset.stepThread===String(t.id))slot.replaceWith(previousStep);
-    else{slot.dataset.stepThread=t.id;buildNextStep(slot,t);}
-    var open = function (fn) { return function () { if (window.MPBK && MPBK[fn]) MPBK[fn](name, t.peer, t.id); else alert("Раздел «Клиенты» не загружен — обновите страницу"); }; };
-    document.getElementById("qaKp").onclick = open("forThread");
-    document.getElementById("qaNew").onclick = open("createClient");
+    buildNextStep(slot,t);
+    document.getElementById("qaKp").onclick=function(){if(window.MPBK)MPBK.forThread(name,t.peer,t.id);};
+    var create=document.getElementById("qaNew");
+    create.onclick=function(){
+      var host=document.getElementById("chatCl");
+      create.hidden=true;
+      host.innerHTML='<form class="chat-next"><label>Организация или заказчик<input name="customer" required></label><label>Контактное лицо<input name="contact"></label><label>Телефон / почта<input name="phoneEmail"></label><label>Объект<input name="object"></label><button class="x-btn primary">Сохранить карточку</button><small role="status"></small></form>';
+      var form=host.querySelector("form"), fields=form.elements;
+      fields.customer.value=name;fields.contact.value=t.title||"";fields.phoneEmail.value=t.peer||"";
+      form.onsubmit=async function(e){
+        e.preventDefault();var data=Object.fromEntries(new FormData(form));data.customer=data.customer.trim();if(!data.customer)return;
+        var now=new Date(),today=new Date(now-now.getTimezoneOffset()*60000).toISOString().slice(0,10);
+        Object.assign(data,{date:today,lastContact:today,status:"Новое обращение",funnel:t.channel==="avito"?"Авито":"Переписка",owner:window.MPBC && MPBC.me && MPBC.me.name||"",comment:"Создано из переписки"});
+        var save=form.querySelector("button");save.disabled=true;
+        try{
+          await callServer("api_kpregCreate",data);
+          if(window.MPBK)MPBK.invalidate();
+          if(window.invalidateKpRegistry)window.invalidateKpRegistry();
+          if(!host.isConnected)return;
+          el.info.dataset.customer=data.customer;
+          host.innerHTML='<b>'+esc(data.customer)+'</b><small>'+[data.contact,data.phoneEmail,data.object].filter(Boolean).map(esc).join(" · ")+'</small>';
+          buildNextStep(slot,t);
+        }catch(error){save.disabled=false;form.querySelector("small").textContent=String(error);}
+      };
+    };
     bindAiInfo(t);
     var cp = document.getElementById("cpClose"); if (cp) cp.onclick = function () { el.wrap.classList.remove("show-info"); };
-    var key = t.id; infoKey = key;
+    var clientBox=document.getElementById("chatCl");
     if (window.MPBK && MPBK.summary) MPBK.summary(name, t.peer).then(function (r) {
-      var box = document.getElementById("chatCl"); if (!box || infoKey !== key) return;
-      if (!r) { box.innerHTML = '<div class="chat-empty" style="padding:10px 4px;text-align:left">Клиент не найден в задачах и заявках. Нажмите «Создать клиента», и его карточка появится в разделе «Клиенты».</div>'; return; }
+      var box = document.getElementById("chatCl"); if (box!==clientBox || !box || box.querySelector("form") || el.info.dataset.customer) return;
+      if (!r || r.why==="по похожему названию") { box.innerHTML = '<div class="chat-empty" style="padding:10px 4px;text-align:left">Клиент не найден в задачах и заявках. Нажмите «Создать клиента», и его карточка появится в разделе «Клиенты».</div>'; return; }
       var c = r.c, h = '<a class="linkcard" data-go="#/clients/' + encodeURIComponent(c.key) + '"><span class="cl-mini">' + esc((c.name || "?").charAt(0)) + "</span><span><b>" + esc(c.name) + "</b><small>" + c.open.length + " в работе · заявок: " + c.live.length + "</small></span></a>";
+      create.hidden=true;el.info.dataset.customer=c.name;
+      h+='<small>'+[].concat(Object.keys(c.contacts||{}),Object.keys(c.phones||{}),Object.keys(c.emails||{})).map(esc).join(" · ")+'</small>';
       c.open.slice(0, 3).forEach(function (x) { h += '<a class="linkcard" data-go="#/task/' + x.row + '">' + ic2("tasks") + "<span><b>" + esc(x.workType || "Работа") + "</b><small>" + esc(x.stage || "") + (x.deadline ? " · срок " + esc(String(x.deadline).split("-").reverse().join(".")) : "") + "</small></span></a>"; });
       c.live.slice(0, 2).forEach(function (x) { h += '<a class="linkcard" data-go="#/kpreg/lead/' + x.row + '">' + ic2("list") + "<span><b>" + esc(x.object || "Заявка") + "</b><small>" + esc(x.status || "") + (+x.amount ? " · " + Math.round(+x.amount).toLocaleString("ru-RU") + " ₽" : "") + "</small></span></a>"; });
       box.innerHTML = h;
       Array.prototype.forEach.call(box.querySelectorAll("[data-go]"), function (a) { a.onclick = function () { location.hash = a.getAttribute("data-go"); }; });
-    });
+    }).catch(function(e){if(clientBox.isConnected && !clientBox.querySelector("form"))clientBox.textContent="Не удалось загрузить карточку: "+e;});
   }
 
   /* ---------- фото собеседников (загружаются вручную) ---------- */
