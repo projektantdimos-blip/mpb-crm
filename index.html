@@ -1023,6 +1023,18 @@ window.__route = globalRouter;                             // crm.js перер�
 try { if ((!location.hash || location.hash === "#") && localStorage.getItem("mpb_session") && localStorage.getItem("mpb_role") !== "engineer") history.replaceState(null, "", "#/"); } catch(e){}   // главный экран — Задачи
 globalRouter();
 </script>
+<style>
+#kpreg-app .kp-flow .flow-track{display:flex;gap:4px;margin:10px 0}
+#kpreg-app .kp-flow .flow-track span{height:5px;border-radius:4px;background:var(--line,#dbe4ed);flex:1}
+#kpreg-app .kp-flow .flow-track .done{background:#75a7bd}
+#kpreg-app .kp-flow .flow-track .current{background:var(--orange,#e18440)}
+#kpreg-app .kp-flow h3{margin:4px 0 12px}
+#kpreg-app .kp-flow .field{margin-bottom:10px}
+#kpreg-app .kp-flow [hidden]{display:none}
+#kpreg-app .kp-flow button{margin:4px 4px 0 0}
+#kpreg-app .kp-flow [role=status]{color:var(--blue)}
+</style>
+<script src="pipeline.js?v=20261204a"></script>
 <script>
 (function(){
 
@@ -1290,6 +1302,21 @@ function renderDetail(lead, isNew, panel){
   if (panel) {
     var right = app.querySelector(".kp-actions-col");
     right.prepend(app.querySelector(".kp-issued"));
+    var pipeline=document.createElement("section");
+    pipeline.className="card kp-flow";right.prepend(pipeline);
+    window.mountManagerFlow(pipeline,l,function(fresh){
+      if(window.MPBK) MPBK.invalidate();
+      if(!panel.isConnected)return;
+      ["nextAction","nextActionDate","lastContact","status"].forEach(function(key){
+        if(fresh[key]!==l[key])panel.querySelector("#k_"+key).value=fresh[key]||"";
+      });
+      if(fresh.status!==l.status && computeLead(fresh).archived!==computeLead(l).archived){
+        Object.assign(l,fresh);renderDetail(l,false);return;
+      }
+      Object.assign(l,fresh);refreshStatus();
+      var label=panel.parentElement.querySelector('[data-pick="'+l.row+'"] small');
+      if(label)label.textContent=l.status+" · "+money(l.amount);
+    });
     var center = document.createElement("div");
     center.className = "kp-mail-col";
     if (mail) center.appendChild(mail);
@@ -2083,7 +2110,9 @@ function pdfFromJpegs(pages) {
 async function buildPdf(state) {
   const check = validate(state);
   if (!check.ok) throw new Error('Есть незаполненные или неверные поля: ' + check.errors.map(e => e.msg).join(' '));
-  const model = buildModel(state, false);
+  return buildIssuedPdf(buildModel(state, false));
+}
+async function buildIssuedPdf(model) {
   let canvases = null;
   for (const k of [1, 0.94, 0.88, 0.82]) {                    // сначала обычная вёрстка; не влезла в лист — плотнее (до −18 %)
     canvases = await renderKpPages(model, k);
@@ -2588,6 +2617,7 @@ function init() {                                    // экран констр�
       if (saved.custom && saved.custom.on && saved.custom.items && saved.custom.items.length) st.custom = JSON.parse(JSON.stringify(saved.custom));
       return st;
     },
+    pdfModel: buildIssuedPdf,
     modelFor(saved) { return buildModel(this.fromSaved(saved), false); },
     checkSaved(saved) { return validate(this.fromSaved(saved)); },
     model() { return buildModel(state, false); },    // модель текущего КП в конструкторе (для «Отправить в чат»)
