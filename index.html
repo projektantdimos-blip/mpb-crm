@@ -303,6 +303,9 @@ textarea{resize:vertical;min-height:64px}
 <style>
 #kpreg-app .kp-work{display:grid;grid-template-columns:minmax(200px,30%) minmax(0,1fr);gap:16px;align-items:start}
 .kp-work-activity{display:grid;grid-template-columns: minmax(0,1.5fr) minmax(150px,1fr);gap:12px;align-items:start}@media(max-width:1150px){.kp-work-activity{display:block}}.kp-queue h3{font-size:.86rem;color:var(--muted)}.kp-choice{display:block;width:100%;text-align:left;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:11px;padding:12px;margin:6px 0;cursor:pointer}.kp-choice small{display:block;margin-top:4px;color:var(--muted)}.kp-choice[aria-pressed=true]{background:var(--blue-l);border-color:var(--blue)}.kp-services{width:100%;border-collapse:collapse}.kp-services td,.kp-services th{text-align:left;padding:8px;border-bottom:1px solid var(--line)}.kp-services td:last-child{text-align:right}#kp-work-detail summary{cursor:pointer;color:var(--blue);padding:10px 0}
+#kpreg-app .kp-choice.kp-overdue{background:var(--bad-l);border-color:var(--bad)}
+#kpreg-app .kp-choice.kp-overdue .kp-age{color:var(--bad);font-weight:700}
+#kpreg-app .kp-choice[aria-pressed=true]{box-shadow:inset 4px 0 var(--blue)}
 .kp-queue{max-height:calc(100dvh - 40px);overflow-y:auto;overscroll-behavior:contain}
 #kp-work-detail{scroll-margin-top:12px}
 @media(max-width:800px){#kpreg-app .kp-work{grid-template-columns:1fr}.kp-queue{max-height:210px;overflow:auto}}
@@ -990,7 +993,6 @@ STATUSES.forEach(function(s){ STATUS_ARCHIVAL[s[0]] = s[1] === "Да"; });
 var STATUS_NAMES = STATUSES.map(function(s){ return s[0]; });
 var FUNNEL_SOURCES = ["Сайт","Сарафан","Алексей","Дмитрий","Переписка"];
 window.FUNNEL_SOURCES = FUNNEL_SOURCES;   // нужен clients.js и chatpanel.js («Создать клиента» из диалога)
-var STATUS_COLORS = {"Новое обращение":"#3a86d6","КП отправлено":"#6f6fe0","Переговоры":"#e0a21c","Согласование условий":"#1fb3b3","Отложено":"#8794ab","Выиграно":"#1f9d63","Оплачено":"#0e7c4a","Отказ":"#d8453a"};
 var OVERDUE_DAYS = 5;
 
 function esc(s){ if(s==null)s=""; return String(s).split("&").join("&amp;").split("<").join("&lt;").split(">").join("&gt;").split('"').join("&quot;"); }
@@ -1002,9 +1004,10 @@ var cache = { leads: [] };
 
 function computeLead(l){
   var base = l.lastContact || l.date;
-  var days = base ? daysBetween(base, todayISO()) : 0;
+  var age = base ? daysBetween(base, todayISO()) : NaN;
+  var days = Number.isFinite(age) ? Math.max(0, age) : null;
   var archived = !!STATUS_ARCHIVAL[l.status];
-  var overdue = !archived && days >= OVERDUE_DAYS;
+  var overdue = days !== null && days >= OVERDUE_DAYS;
   return { days: days, archived: archived, overdue: overdue };
 }
 function statusClass(status){
@@ -1063,7 +1066,7 @@ function renderDetailLoading(){
   document.getElementById("kpreg-app").innerHTML = header(true) + '<div class="wrap2"><div class="loading">Загружаю заявку…</div></div>';
 }
 
-var listFilter = { scope: "active", funnel: "Все", view: "work" };
+var listFilter = { scope: "active", funnel: "Все" };
 
 function renderList(selectedRow){
   var app = document.getElementById("kpreg-app");
@@ -1075,7 +1078,7 @@ function renderList(selectedRow){
   var activeSum = activeAll.reduce(function(s,x){ return s + (+x.l.amount||0); }, 0);
 
   var pool = listFilter.scope === "archive" ? archivedAll : activeAll;
-  if (listFilter.scope === "active") pool.sort(function(a,b){ return b.c.days - a.c.days; });
+  pool.sort(function(a,b){ return (b.c.days ?? -1) - (a.c.days ?? -1) || a.l.row - b.l.row; });
   var funnels = ["Все"].concat(FUNNEL_SOURCES);
   var items = pool.filter(function(x){ return listFilter.funnel==="Все" || x.l.funnel===listFilter.funnel; });
 
@@ -1085,25 +1088,13 @@ function renderList(selectedRow){
     return '<button class="tab ' + (listFilter.funnel===f?"active":"") + '" data-funnel="' + esc(f) + '">' + esc(f) + '</button>';
   }).join(" ");
 
-  var viewToggle = '<div class="viewtoggle">'
-    + '<button data-view="table" class="' + (listFilter.view==="table"?"active":"") + '">'+icon("list")+' Таблица</button>'
-    + '<button data-view="work" class="' + (listFilter.view==="work"?"active":"") + '">'+icon("list")+' Список</button>'
-    + '</div>';
-
-  var bodyHtml = listFilter.view === "table" ? kpTableHtml(items) : "";
-
   var selected = items.find(function(x){ return x.l.row === selectedRow; }) || items[0];
-  if (listFilter.view === "work") {
-    var queue = [true,false].map(function(overdue){
-      var group = items.filter(function(x){return x.c.overdue === overdue;});
-      if (!group.length) return "";
-      return '<section><h3>'+ (overdue ? "Без контакта 5+ дней" : "Остальные заявки") +'</h3>'+group.map(function(x){
-        var l=x.l;
-        return '<button class="kp-choice" aria-pressed="'+(x===selected)+'" data-pick="'+l.row+'"><b>'+esc(l.customer)+'</b><small>'+esc(l.status)+' · '+money(l.amount)+'</small></button>';
-      }).join("")+'</section>';
-    }).join("");
-    bodyHtml = selected ? '<div class="kp-work"><aside class="card kp-queue">'+queue+'</aside><section id="kp-work-detail"></section></div>' : '<div class="card">В этой группе нет заявок</div>';
-  }
+  var queue = items.map(function(x){
+    var l = x.l, c = x.c;
+    var age = c.days === null ? "Дата контакта неизвестна" : "Без контакта: " + c.days + " дн.";
+    return '<button class="kp-choice'+(c.overdue?' kp-overdue':'')+'" aria-pressed="'+(x===selected)+'" data-pick="'+l.row+'"><b>'+esc(l.customer)+'</b><small>'+esc(l.status)+' · '+money(l.amount)+'</small><small class="kp-age">'+age+'</small></button>';
+  }).join("");
+  var bodyHtml = selected ? '<div class="kp-work"><aside class="card kp-queue">'+queue+'</aside><section id="kp-work-detail"></section></div>' : '<div class="card">В этой группе нет заявок</div>';
   app.innerHTML = header(false)
     + '<div class="wrap2">'
     + '<div class="kpis">'
@@ -1112,7 +1103,7 @@ function renderList(selectedRow){
     + kpiHtml("","phone",overdueCount,"Нет контакта "+OVERDUE_DAYS+"+ дн.","c-bad")
     + kpiHtml("","trophy",archivedAll.filter(function(x){ return x.l.status==="Выиграно"; }).length,"Выиграно","c-ok")
     + '</div>'
-    + '<div class="toolbar"><div class="tabs">' + scopeTabs + '</div>' + viewToggle + '</div>'
+    + '<div class="toolbar"><div class="tabs">' + scopeTabs + '</div></div>'
     + '<div class="toolbar"><div class="tabs">' + funnelTabs + '</div><button class="primary" id="kpNewBtn">+ Новая заявка</button></div>'
     + bodyHtml
     + '</div>';
@@ -1123,11 +1114,8 @@ function renderList(selectedRow){
   document.querySelectorAll("#kpreg-app .tab[data-funnel]").forEach(function(el){
     el.onclick = function(){ listFilter.funnel = el.dataset.funnel; renderList(); };
   });
-  document.querySelectorAll("#kpreg-app .viewtoggle button").forEach(function(el){
-    el.onclick = function(){ listFilter.view = el.dataset.view; renderList(); };
-  });
   document.getElementById("kpNewBtn").onclick = function(){ location.hash = "#/kpreg/new"; };
-  if (selected && listFilter.view === "work") {
+  if (selected) {
     renderDetail(selected.l, false, document.getElementById("kp-work-detail"));
     app.querySelectorAll("[data-pick]").forEach(function(b){
       b.onclick = function(){
@@ -1140,48 +1128,6 @@ function renderList(selectedRow){
       };
     });
   }
-  wireListInteractions();
-}
-
-function kpTableHtml(items){
-  var head = '<tr><th>№</th><th>Заказчик</th><th>Объект</th><th>Воронка</th><th>Сумма КП</th><th>Статус</th><th>Дн. без контакта</th><th>Кто выставил</th><th></th></tr>';
-  var rows = items.map(function(x){
-    var l=x.l, c=x.c;
-    return '<tr class="' + (c.overdue?'overdue':'') + '" data-row-id="' + l.row + '">'
-      + '<td class="num">' + (l.row - 1) + '</td>'
-      + '<td class="cust" data-row="' + l.row + '">' + esc(l.customer) + '</td>'
-      + '<td>' + esc(l.object) + '</td>'
-      + '<td>' + esc(l.funnel) + '</td>'
-      + '<td class="num">' + money(l.amount) + '</td>'
-      + '<td><select class="statusSel" style="--sc:' + (STATUS_COLORS[l.status] || '#8794ab') + '" data-row="' + l.row + '">' + STATUS_NAMES.map(function(s){ return '<option value="'+esc(s)+'" '+(s===l.status?'selected':'')+'>'+esc(s)+'</option>'; }).join("") + '</select></td>'
-      + '<td class="num">' + c.days + '</td>'
-      + '<td>' + esc(l.owner) + '</td>'
-      + '<td class="open"><a href="javascript:void(0)" class="editOpen" data-row="' + l.row + '">✏️</a></td>'
-      + '</tr>';
-  }).join("") || '';
-  var empty = items.length ? '' : '<div style="color:var(--muted);text-align:center;padding:30px 0">Нет заявок под текущий фильтр</div>';
-  return '<div class="gridwrap"><table class="kpgrid">' + head + rows + '</table></div>' + empty;
-}
-
-function wireListInteractions(){
-  document.querySelectorAll("#kpreg-app td.cust, #kpreg-app .editOpen").forEach(function(el){
-    el.onclick = function(){
-      listFilter.view = "work";
-      renderList(+el.dataset.row);
-      document.getElementById("kp-work-detail").scrollIntoView({block:"start"});
-    };
-  });
-  document.querySelectorAll("#kpreg-app .statusSel").forEach(function(el){
-    el.onchange = function(){
-      var row = +el.dataset.row;
-      var l = cache.leads.find(function(x){ return x.row === row; });
-      if (!l) return;
-      var prevStatus = l.status;
-      l.status = el.value;
-      renderList();
-      callServer("api_kpregSave", row, l).catch(function(msg){ l.status = prevStatus; renderList(); showKpregError(msg); });
-    };
-  });
 }
 
 function showIssuedQuote(app, lead) {
@@ -1207,7 +1153,6 @@ function showIssuedQuote(app, lead) {
 }
 function renderDetail(lead, isNew, panel){
   if (!panel && !isNew) {
-    listFilter.view = "work";
     listFilter.scope = computeLead(lead).archived ? "archive" : "active";
     if (listFilter.funnel !== lead.funnel) listFilter.funnel = "Все";
     return renderList(lead.row);
@@ -1287,7 +1232,7 @@ function renderDetail(lead, isNew, panel){
     var c = computeLead(tmp);
     document.getElementById("kp_statusRow").innerHTML =
       '<span class="badge ' + statusClass(tmp.status) + '">' + esc(tmp.status) + '</span> '
-      + '<span class="badge ' + (c.overdue?'days-bad':'days-ok') + '">Без контакта: ' + c.days + ' дн.</span> '
+      + '<span class="badge ' + (c.overdue?'days-bad':'days-ok') + '">' + (c.days === null ? "Дата контакта неизвестна" : "Без контакта: " + c.days + " дн.") + '</span> '
       + (c.archived ? '<span style="color:var(--muted);font-size:.85rem">Архивный статус — уйдёт в «Архив», скроется из активных.</span>' : '');
   }
   ["k_date","k_status","k_lastContact"].forEach(function(id){
