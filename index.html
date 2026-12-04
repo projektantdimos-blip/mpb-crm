@@ -887,7 +887,7 @@ function renderTopNav(){
   var sub = '<div class="sub">'+b("#/kpc","calc","Конструктор КП",cur==="kpc")+b("#/contracts","file","Договоры",cur==="contracts")+'</div>';
   document.getElementById("topnav").innerHTML =
     '<div class="nav-label">Работа</div>' + b("#/","tasks","Задачи",pa==="tasks") + b("#/my","bell","Мои задачи",pa==="my") + b("#/supplies","layers","Поставки оборудования",pa==="supplies")
-    + '<div class="nav-label">Клиенты и продажи</div>' + b("#/kpreg/","users","Клиенты и КП",pa==="clients" || pa==="commerce") + (pa==="commerce" || pa==="clients" ? sub : "") + b("#/to","wrench","ТО МПБ",pa==="to") + (window.MPBC && MPBC.me && MPBC.me.role === "admin" ? b("#/pay","wallet","Оплаты",pa==="pay") : "")
+    + '<div class="nav-label">Клиенты и продажи</div>' + b("#/kpreg/","users","Клиенты и КП",pa==="clients" || pa==="commerce") + (pa==="commerce" || pa==="clients" ? sub : "") + b("#/to","wrench","ТО МПБ",pa==="to") + (window.MPBC && MPBC.me && MPBC.me.role === "admin" ? b("#/pay","wallet","Реестр оплат",pa==="pay") : "")
     + '<div class="nav-label">Общение</div>' + b("#/team","team","Команда",pa==="team") + b("#/chat","chat","Переписка",pa==="chat")
     + '<button data-notif="1">'+icon("bell")+'<span>Уведомления</span></button>'
     + '<div class="nav-label">Система</div>' + b("#/auto","zap","Автоматизация",pa==="auto") + b("#/stages","layers","Этапы и сроки",pa==="stages") + b("#/log","history","Журнал изменений",pa==="log") + b("#/me","user","Личный кабинет",pa==="me");
@@ -1025,6 +1025,7 @@ globalRouter();
 </script>
 <style>
 .manager-hint{margin:4px 0 12px;font-size:.85rem}.manager-hint summary{color:var(--blue);cursor:pointer;width:fit-content}.manager-hint p{background:var(--blue-l,#edf4fa);padding:9px 12px;border-radius:7px}.manager-hint em{display:block;margin-top:3px}.handoff-check{border:1px solid var(--line);border-radius:8px;margin:12px 0;padding:10px 12px}.handoff-check legend{font-weight:600}.handoff-check small{display:block;margin-left:20px}.kp-flow button:disabled{opacity:.55}
+#payInline .x-field label{display:grid;gap:4px;margin:8px 0}#payInline [hidden]{display:none}#pay-app .x-panel{overflow-x:auto;margin-bottom:12px}#payInline .x-seg{flex-wrap:wrap}
 #kpreg-app .kp-flow .flow-track{display:flex;gap:4px;margin:10px 0}
 #kpreg-app .kp-flow .flow-track span{height:5px;border-radius:4px;background:var(--line,#dbe4ed);flex:1}
 #kpreg-app .kp-flow .flow-track .done{background:#75a7bd}
@@ -2779,12 +2780,12 @@ document.addEventListener('DOMContentLoaded', () => { if (sectionForHash(locatio
 </script>
 <script src="crm.js?v=20261204a"></script>
 <script>["login","logout","ready"].forEach(function(event){MPBC.on(event,function(){renderSupplies(sectionForHash(location.hash)==="supplies" && !isEngineer());});});</script>
-<script src="extras.js?v=20261204c"></script>
+<script src="extras.js?v=20261204pay"></script>
 <script src="team.js?v=20261130a"></script>
 <script src="auto.js?v=20261130a"></script>
 <script src="stages.js?v=20261204work"></script>
 <script src="clients.js?v=20261204c"></script>
-<script src="pay.js?v=20261130a"></script>
+<script src="pay.js?v=20261204register"></script>
 <script src="ai.js?v=20261204a"></script>
 <script src="kpv.js?v=20261204a"></script>
 
