@@ -824,9 +824,9 @@ function renderTopNav(){
     document.body.classList.toggle("shell", cur === "team");
     var be = function(go, ic, t, on){ return '<button data-goto="'+go+'" class="'+(on?"active":"")+'">'+icon(ic)+'<span>'+t+'</span></button>'; };
     var bne = function(go, ic, t, on){ return '<button data-goto="'+go+'" class="'+(on?"active":"")+'">'+icon(ic)+t+'</button>'; };
-    document.getElementById("topnav").innerHTML = '<div class="nav-label">Работа</div>' + be("#/to","wrench","ТО МПБ",cur==="to") + be("#/team","team","Команда",cur==="team") + be("#/ai","zap","ИИ-менеджер",cur==="ai")
+    document.getElementById("topnav").innerHTML = '<div class="nav-label">Работа</div>' + be("#/to","wrench","ТО МПБ",cur==="to") + be("#/team","team","Команда",cur==="team")
       + '<button data-notif="1">'+icon("bell")+'<span>Уведомления</span></button>' + be("#/me","user","Личный кабинет",cur==="me");
-    document.getElementById("bottomnav").innerHTML = bne("#/to","wrench","ТО МПБ",cur==="to") + bne("#/team","team","Команда",cur==="team") + bne("#/ai","zap","ИИ",cur==="ai") + bne("#/me","user","Кабинет",cur==="me");
+    document.getElementById("bottomnav").innerHTML = bne("#/to","wrench","ТО МПБ",cur==="to") + bne("#/team","team","Команда",cur==="team") + bne("#/me","user","Кабинет",cur==="me");
     document.getElementById("subnavM").innerHTML = "";
     document.querySelectorAll("#topnav button[data-goto], #bottomnav button[data-goto]").forEach(function(btn){ btn.onclick = function(){ location.hash = btn.dataset.goto; }; });
     if (window.MPBAI && window.MPBAI.badge) window.MPBAI.badge();
@@ -839,14 +839,14 @@ function renderTopNav(){
   var b = function(go, ic, t, on){ return '<button data-goto="'+go+'" class="'+(on?"active":"")+'">'+icon(ic)+'<span>'+t+'</span></button>'; };
   var sub = '<div class="sub">'+b("#/kpreg/","list","Реестр КП",cur==="kpreg")+b("#/kpc","calc","Конструктор КП",cur==="kpc")+b("#/price","list","Прайс",cur==="price")+b("#/contracts","file","Договоры",cur==="contracts")+'</div>';
   document.getElementById("topnav").innerHTML =
-    '<div class="nav-label">Работа</div>' + b("#/ai","zap","ИИ-менеджер",pa==="ai") + b("#/dash","chart","Сводка",pa==="dash") + b("#/","tasks","Задачи",pa==="tasks") + b("#/cal","cal","Календарь",pa==="cal") + b("#/my","bell","Мои задачи",pa==="my")
+    '<div class="nav-label">Работа</div>' + b("#/","tasks","Задачи",pa==="tasks") + b("#/my","bell","Мои задачи",pa==="my")
     + '<div class="nav-label">Клиенты и продажи</div>' + b("#/clients","users","Клиенты",pa==="clients") + b("#/kpreg/","briefcase","Коммерция",pa==="commerce") + (pa==="commerce" ? sub : "") + b("#/to","wrench","ТО МПБ",pa==="to") + (window.MPBC && MPBC.me && MPBC.me.role === "admin" ? b("#/pay","wallet","Оплаты",pa==="pay") : "")
     + '<div class="nav-label">Общение</div>' + b("#/team","team","Команда",pa==="team") + b("#/chat","chat","Переписка",pa==="chat")
     + '<button data-notif="1">'+icon("bell")+'<span>Уведомления</span></button>'
     + '<div class="nav-label">Система</div>' + b("#/auto","zap","Автоматизация",pa==="auto") + b("#/stages","layers","Этапы и сроки",pa==="stages") + b("#/log","history","Журнал изменений",pa==="log") + b("#/me","user","Личный кабинет",pa==="me");
   var bn = function(go, ic, t, on){ return '<button data-goto="'+go+'" class="'+(on?"active":"")+'">'+icon(ic)+t+'</button>'; };
   document.getElementById("bottomnav").innerHTML =
-    bn("#/ai","zap","ИИ",pa==="ai") + bn("#/","tasks","Задачи",pa==="tasks") + bn("#/team","team","Команда",pa==="team") + bn("#/chat","chat","Переписка",pa==="chat")
+    bn("#/","tasks","Задачи",pa==="tasks") + bn("#/team","team","Команда",pa==="team") + bn("#/chat","chat","Переписка",pa==="chat")
     + '<button data-more="1">'+icon("menu")+'Ещё</button>';
   document.getElementById("subnavM").innerHTML = pa==="commerce"
     ? [["#/kpreg/","Реестр КП","kpreg"],["#/kpc","Конструктор КП","kpc"],["#/price","Прайс","price"],["#/contracts","Договоры","contracts"]].map(function(x){ return '<button data-goto="'+x[0]+'" class="tab '+(cur===x[2]?"active":"")+'">'+x[1]+'</button>'; }).join("")
@@ -950,7 +950,7 @@ function globalRouter(){
 }
 window.addEventListener("hashchange", globalRouter);
 window.__route = globalRouter;                             // crm.js перерисовывает разделы после входа и выхода (роль могла смениться)
-try { if ((!location.hash || location.hash === "#") && localStorage.getItem("mpb_session") && localStorage.getItem("mpb_role") !== "engineer") history.replaceState(null, "", "#/ai"); } catch(e){}   // главный экран — ИИ-менеджер
+try { if ((!location.hash || location.hash === "#") && localStorage.getItem("mpb_session") && localStorage.getItem("mpb_role") !== "engineer") history.replaceState(null, "", "#/"); } catch(e){}   // главный экран — Задачи
 globalRouter();
 </script>
 <script>

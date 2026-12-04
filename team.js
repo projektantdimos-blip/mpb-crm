@@ -62,7 +62,15 @@
   /* ================================================================
      КОМАНДА
      ================================================================ */
-  var S = { rooms: [], cur: "general", msgs: [], lastId: 0, urg: false, tick: 0, timer: null, users: [] };
+  var S = { rooms: [], cur: "general", msgs: [], lastId: 0, urg: false, tick: 0, timer: null, users: [], arch: [], archView: false };
+  function archList() { try { return JSON.parse(localStorage.getItem("mpb_team_arch") || "[]"); } catch (e) { return []; } }
+  function archSave(a) { try { localStorage.setItem("mpb_team_arch", JSON.stringify(a)); } catch (e) {} }
+  function archToggle(id) {
+    var a = archList(), i = a.indexOf(id);
+    if (i >= 0) a.splice(i, 1); else a.push(id);
+    archSave(a); S.arch = a; paintRooms();
+    toast(i >= 0 ? "Возвращено из архива" : "Убрано в архив");
+  }
   var ROOM_IC = { general: "hash", buy: "wallet", calc: "calc", kp: "file", accounting: "briefcase" };
 
   function renderTeam() {
@@ -204,26 +212,43 @@
     return '<span class="x-rm ' + (cls || "") + (url ? " ph" : "") + '" style="background-color:' + roomColor(r) + (url ? ";background-image:url(" + url + ")" : "") + '">' + (url ? "" : ic(roomIcon(r))) + "</span>";
   }
   function roomItem(r) {
-    var hasU = r.urgent_open > 0, last = r.last, ai = r.kind === "ai";
-    return '<div class="x-dlg ' + (r.id === S.cur ? "on " : "") + (ai ? "ai" : "") + '" data-r="' + E(r.id) + '">' + roomAv(r, r.kind === "task" ? "task" : ai ? "ai" : "") + '<div class="m"><b>' + E(r.name) + (ai ? '<span class="x-aitag">ИИ</span>' : "") + (hasU ? '<span class="x-flame">' + ic("flame") + "</span>" : "") + "</b><span>" + (last ? E(last.user) + ": " + E(last.text) : E(r.descr)) + '</span></div><div class="tm">' + (last ? when(last.ts) : "") + "<br>" + (r.unread ? '<span class="x-un ' + (hasU ? "red" : "") + '">' + r.unread + "</span>" : "") + "</div></div>";
+    var hasU = r.urgent_open > 0, last = r.last, ai = r.kind === "ai", archived = archList().indexOf(r.id) >= 0;
+    var archB = ai ? "" : '<button type="button" class="x-archb" data-arch="' + E(r.id) + '" title="' + (archived ? "Вернуть из архива" : "В архив") + '">' + (archived ? "↩" : "📦") + "</button>";
+    return '<div class="x-dlg ' + (r.id === S.cur ? "on " : "") + (ai ? "ai" : "") + '" data-r="' + E(r.id) + '">' + roomAv(r, r.kind === "task" ? "task" : ai ? "ai" : "") + '<div class="m"><b>' + E(r.name) + (ai ? '<span class="x-aitag">ИИ</span>' : "") + (hasU ? '<span class="x-flame">' + ic("flame") + "</span>" : "") + "</b><span>" + (last ? E(last.user) + ": " + E(last.text) : E(r.descr)) + '</span></div><div class="tm">' + (last ? when(last.ts) : "") + "<br>" + (r.unread ? '<span class="x-un ' + (hasU ? "red" : "") + '">' + r.unread + "</span>" : "") + "</div>" + archB + "</div>";
   }
   function paintRooms() {
     var el = $("tRooms"); if (!el) return;
     el.setAttribute("data-ptr", "team"); window.__ptr = window.__ptr || {}; window.__ptr.team = function () { return loadRooms(); };
-    var urg = S.rooms.filter(function (r) { return r.urgent_open > 0; }), n = urg.reduce(function (a, r) { return a + r.urgent_open; }, 0);
+    var arch = archList(); S.arch = arch;
+    var inArch = function (r) { return arch.indexOf(r.id) >= 0; };
+    var rooms = S.rooms.filter(function (r) { return S.archView ? inArch(r) : !inArch(r); });
+    var urg = rooms.filter(function (r) { return r.urgent_open > 0; }), n = urg.reduce(function (a, r) { return a + r.urgent_open; }, 0);
     if ($("tUrgN")) $("tUrgN").textContent = n;
-    var aiRooms = S.rooms.filter(function (r) { return r.kind === "ai"; });
+    var aiRooms = rooms.filter(function (r) { return r.kind === "ai"; });
     function isNew(r) { return r.unread > 0 && r.kind !== "ai" && (!S.tab || S.tab === "all" || S.tab === r.kind); }
-    var fresh = S.rooms.filter(isNew).sort(function (a, b) { return (b.last ? b.last.ts : 0) - (a.last ? a.last.ts : 0); });
-    el.innerHTML = (fresh.length ? '<div class="x-grp new">' + ic("chat") + "Новые сообщения</div>" + fresh.map(roomItem).join("") : "") + (aiRooms.length ? '<div class="x-grp ai">' + ic("zap") + "ИИ-помощник</div>" + aiRooms.map(roomItem).join("") : "") + (urg.length ? '<div class="x-grp red">' + ic("flame") + 'Срочное<button type="button" class="x-urgclr" data-uc="" title="Отметить все срочные прочитанными — уйдут из списка">Убрать все</button></div>' + urg.map(function (r) { return '<div class="x-dlg" data-r="' + E(r.id) + '"><span data-i="!" class="x-rm red">' + ic("flame") + '</span><div class="m"><b>' + E(r.name) + "</b><span>" + E(r.last ? r.last.user + ": " + r.last.text : "") + '</span></div><button type="button" class="x-urgx" data-uc="' + E(r.id) + '" title="Убрать срочное в этом чате" aria-label="Убрать срочное">×</button></div>'; }).join("") : "")
-      + (S.tab === "task" ? "" : '<div class="x-grp">Каналы</div>' + S.rooms.filter(function (r) { return r.kind === "chan" && !isNew(r); }).map(roomItem).join(""))
-      + (S.tab === "chan" ? "" : '<div class="x-grp">Диалоги по задачам</div>' + (S.rooms.filter(function (r) { return r.kind === "task" && !isNew(r); }).map(roomItem).join("") || '<p class="x-empty" style="padding:14px">Пока нет. Нажмите «Диалог по задаче» или «Обсуждение» в карточке задачи</p>'));
+    var fresh = rooms.filter(isNew).sort(function (a, b) { return (b.last ? b.last.ts : 0) - (a.last ? a.last.ts : 0); });
+    el.innerHTML = (S.archView ? '<div class="x-grp">📦 Архив</div>' : "")
+      + (fresh.length ? '<div class="x-grp new">' + ic("chat") + "Новые сообщения</div>" + fresh.map(roomItem).join("") : "")
+      + (aiRooms.length ? '<div class="x-grp ai">' + ic("zap") + "ИИ-помощник</div>" + aiRooms.map(roomItem).join("") : "")
+      + (urg.length ? '<div class="x-grp red">' + ic("flame") + 'Срочное<button type="button" class="x-urgclr" data-uc="" title="Отметить все срочные прочитанными — уйдут из списка">Убрать все</button></div>' + urg.map(function (r) { return '<div class="x-dlg" data-r="' + E(r.id) + '"><span data-i="!" class="x-rm red">' + ic("flame") + '</span><div class="m"><b>' + E(r.name) + "</b><span>" + E(r.last ? r.last.user + ": " + r.last.text : "") + '</span></div><button type="button" class="x-urgx" data-uc="' + E(r.id) + '" title="Убрать срочное в этом чате" aria-label="Убрать срочное">×</button></div>'; }).join("") : "")
+      + (S.tab === "task" ? "" : '<div class="x-grp">' + (S.archView ? "Архив · каналы" : "Каналы") + '</div>' + rooms.filter(function (r) { return r.kind === "chan" && !isNew(r); }).map(roomItem).join(""))
+      + (S.tab === "chan" ? "" : '<div class="x-grp">' + (S.archView ? "Архив · диалоги" : "Диалоги по задачам") + '</div>' + (rooms.filter(function (r) { return r.kind === "task" && !isNew(r); }).map(roomItem).join("") || '<p class="x-empty" style="padding:14px">' + (S.archView ? "Архив пуст" : "Пока нет. Нажмите «Диалог по задаче» или «Обсуждение» в карточке задачи") + "</p>"));
     var tb = $("tTabs");
     if (tb) {
-      tb.innerHTML = [["all", "Все"], ["chan", "Каналы"], ["task", "Задачи"]].map(function (t) { return '<button type="button" data-t="' + t[0] + '" class="' + ((S.tab || "all") === t[0] ? "on" : "") + '">' + t[1] + "</button>"; }).join("");
-      tb.querySelectorAll("button").forEach(function (b) { b.onclick = function () { S.tab = b.dataset.t; paintRooms(); }; });
+      tb.innerHTML = [["all", "Все"], ["chan", "Каналы"], ["task", "Задачи"]].map(function (t) { return '<button type="button" data-t="' + t[0] + '" class="' + (!S.archView && (S.tab || "all") === t[0] ? "on" : "") + '">' + t[1] + "</button>"; }).join("")
+        + '<button type="button" data-t="arch" class="' + (S.archView ? "on" : "") + '" title="Показать архив каналов и чатов">📦 Архив</button>';
+      tb.querySelectorAll("button").forEach(function (b) {
+        b.onclick = function () {
+          if (b.dataset.t === "arch") S.archView = !S.archView;
+          else { S.tab = b.dataset.t; S.archView = false; }
+          paintRooms();
+        };
+      });
     }
     el.querySelectorAll(".x-dlg").forEach(function (d) { d.onclick = function () { openRoom(d.dataset.r); }; });
+    el.querySelectorAll("[data-arch]").forEach(function (b) {
+      b.onclick = function (e) { e.stopPropagation(); archToggle(b.getAttribute("data-arch")); };
+    });
     el.querySelectorAll("[data-uc]").forEach(function (b) {
       b.onclick = function (e) {
         e.stopPropagation();
