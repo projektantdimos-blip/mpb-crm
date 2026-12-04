@@ -118,6 +118,7 @@ input[type=text],input[type=date],input[type=tel],textarea,select{
   width:100%;padding:9px 10px;border:1px solid #b9c4d0;border-radius:8px;font:inherit;background:var(--card);color:var(--ink)}
 input:focus,select:focus,textarea:focus{outline:2px solid #9cc3e8;border-color:var(--blue)}
 textarea{resize:vertical;min-height:64px}
+#tasks-app #f_comment{min-height:11rem;line-height:1.5;resize:vertical}
 
 .stepper{display:flex;gap:4px;flex-wrap:wrap;margin:6px 0 16px;overflow-x:auto;padding-bottom:4px}
 .step{display:inline-flex;flex-direction:column;align-items:center;gap:4px;min-width:64px}
@@ -709,8 +710,7 @@ function renderDetail(task, isNew){
     return {opts:opts, steps:steps, who:who, days: idx>=0 ? (st[idx].days||0) : 0, stage: stage};
   }
   var sb = stageBlocks(t.workType, t.stage);
-  var wtNames = [];
-  (window.MPBS && MPBS.poolNames ? MPBS.poolNames() : []).concat((cache.tasks||[]).map(function(x){ return x.workType; })).forEach(function(n){ if(n && wtNames.indexOf(n)<0) wtNames.push(n); });
+
 
   var title = isNew ? "Новая задача" : ("Задача: "+esc(t.customer||"(без названия)"));
   var respName = sb.who;
@@ -723,7 +723,7 @@ function renderDetail(task, isNew){
     +   '<div class="resp-readout"><span class="lbl" style="margin:0">Текущий ответственный:</span> <span class="badge person" id="respBadge" style="background:'+(PERSON_COLOR[respName]||'#888')+'">'+esc(respName)+'</span></div>'
     +   '<div class="row2">'
     +     '<label class="field"><span class="lbl">Заказчик</span><input type="text" id="f_customer" value="'+esc(t.customer)+'"></label>'
-    +     '<label class="field"><span class="lbl">Вид работы</span><input type="text" id="f_workType" list="wtList" value="'+esc(t.workType)+'"><datalist id="wtList">'+wtNames.map(function(n){ return '<option value="'+esc(n)+'">'; }).join("")+'</datalist></label>'
+    +     '<label class="field"><span class="lbl">Вид работы</span><select id="f_workType"></select></label>'
     +   '</div>'
     +   '<label class="field"><span class="lbl">Адрес объекта</span><input type="text" id="f_address" value="'+esc(t.address)+'"></label>'
     +   '<div class="row2">'
@@ -739,7 +739,7 @@ function renderDetail(task, isNew){
     +     '<label class="field"><span class="lbl">Ответственное лицо на объекте</span><input type="text" id="f_siteContact" value="'+esc(t.siteContact)+'"></label>'
     +     '<label class="field"><span class="lbl">Телефон ответственного на объекте</span><input type="tel" id="f_siteContactPhone" value="'+esc(t.siteContactPhone)+'"></label>'
     +   '</div>'
-    +   '<label class="field"><span class="lbl">Комментарий</span><textarea id="f_comment">'+esc(t.comment)+'</textarea></label>'
+    +   '<label class="field"><span class="lbl">Комментарий</span><textarea id="f_comment" rows="8">'+esc(t.comment)+'</textarea></label>'
     +   '<label class="closed-row"><input type="checkbox" id="f_closed" '+(t.closed?"checked":"")+'> Закрыто (при этапе «Работа сдана» уйдёт в архив)</label>'
     +   '<div id="notice"></div>'
     +   '<div class="actions">'
@@ -752,10 +752,10 @@ function renderDetail(task, isNew){
     + '</div></div>';
 
   /* вид работы или этап изменились: пересобираем набор этапов, шаги, ответственного и подсказку по сроку */
-  function refreshStages(){
+  function refreshStages(workTypeChanged){
     var wt = document.getElementById("f_workType").value, sel = document.getElementById("f_stage"), cur = sel.value;
     var st = stagesFor(wt), known = st.some(function(s){ return s.name===cur; });
-    if(!known && isNew) cur = st[0].name;
+    if(!known && (isNew || workTypeChanged === true)) cur = st[0].name;
     var b = stageBlocks(wt, cur);
     sel.innerHTML = b.opts; sel.value = cur;
     document.querySelector(".stepper").innerHTML = b.steps;
@@ -767,8 +767,25 @@ function renderDetail(task, isNew){
     if(set) set.onclick = function(ev){ ev.preventDefault(); document.getElementById("f_deadline").value = addDays(todayISO(), b.days); };
   }
   document.getElementById("f_stage").onchange = refreshStages;
-  document.getElementById("f_workType").oninput = refreshStages;
-  refreshStages();
+  var workType = document.getElementById("f_workType"), chosen = false;
+  function fillWorkTypes(){
+    var pools = window.MPBS;
+    var names = pools ? pools.poolNames() : ["Стандартный"];
+    var defaultName = pools ? pools.poolFor("").name : names[0];
+    var value = chosen ? workType.value : isNew ? defaultName : (t.workType || "");
+    workType.replaceChildren();
+    if (names.indexOf(value) < 0) {
+      var legacy = new Option(value ? value + " (ранее сохранено)" : "Не указан", value);
+      legacy.disabled = true;
+      workType.add(legacy);
+    }
+    names.forEach(function(name){workType.add(new Option(name,name));});
+    workType.value = value;
+    refreshStages();
+  }
+  workType.onchange = function(){chosen = true;refreshStages(true);};
+  workType.addEventListener("stage-pools-ready",fillWorkTypes);
+  fillWorkTypes();
 
   function setBusy(busy, label){
     var b = document.getElementById("saveBtn");
@@ -805,7 +822,6 @@ function renderDetail(task, isNew){
           flashTaskSaved();
         });
     }).catch(function(msg){   // форму не трогаем — введённое остаётся, можно нажать ещё раз
-      if (panel && !panel.isConnected) return;
       setBusy(false, isNew?"Создать задачу":"Сохранить изменения");
       var n = document.getElementById("notice");
       var bad = /проверка данных/.test(String(msg)) && data.stage ? 'Таблица не принимает этап «' + data.stage + '». ' : '';
@@ -2735,7 +2751,7 @@ document.addEventListener('DOMContentLoaded', () => { if (sectionForHash(locatio
 <script src="extras.js?v=20261204c"></script>
 <script src="team.js?v=20261130a"></script>
 <script src="auto.js?v=20261130a"></script>
-<script src="stages.js?v=20261130a"></script>
+<script src="stages.js?v=20261204work"></script>
 <script src="clients.js?v=20261204c"></script>
 <script src="pay.js?v=20261130a"></script>
 <script src="ai.js?v=20261204a"></script>

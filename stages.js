@@ -46,9 +46,15 @@
     if (window.PERSON_COLOR) people.forEach(function (n, i) { if (!PERSON_COLOR[n]) PERSON_COLOR[n] = PAL[i % PAL.length]; });
   }
   var cached = lsGet();
-  if (cached && cached.pools && cached.pools.length) apply(cached);              // копия с прошлого входа; нет её — до входа всё работает как раньше
+  if (cached && cached.pools && cached.pools.length) apply(cached);
+  function refreshWorkTypeOptions(){
+    var field=document.getElementById("f_workType");
+    if(field)field.dispatchEvent(new Event("stage-pools-ready"));
+  }
+  refreshWorkTypeOptions();              // копия с прошлого входа; нет её — до входа всё работает как раньше
 
   function rerender() {
+    refreshWorkTypeOptions();
     var h = location.hash;
     if (h.indexOf("#/task") === 0 || h === "#/new" || h.indexOf("#/stages") === 0) return;    // не стираем открытую форму
     if (window.globalRouter) window.globalRouter();
