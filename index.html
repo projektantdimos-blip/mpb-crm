@@ -303,6 +303,8 @@ textarea{resize:vertical;min-height:64px}
 <style>
 #kpreg-app .kp-work{display:grid;grid-template-columns:minmax(200px,30%) minmax(0,1fr);gap:16px;align-items:start}
 .kp-work-activity{display:grid;grid-template-columns: minmax(0,1.5fr) minmax(150px,1fr);gap:12px;align-items:start}@media(max-width:1150px){.kp-work-activity{display:block}}.kp-queue h3{font-size:.86rem;color:var(--muted)}.kp-choice{display:block;width:100%;text-align:left;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:11px;padding:12px;margin:6px 0;cursor:pointer}.kp-choice small{display:block;margin-top:4px;color:var(--muted)}.kp-choice[aria-pressed=true]{background:var(--blue-l);border-color:var(--blue)}.kp-services{width:100%;border-collapse:collapse}.kp-services td,.kp-services th{text-align:left;padding:8px;border-bottom:1px solid var(--line)}.kp-services td:last-child{text-align:right}#kp-work-detail summary{cursor:pointer;color:var(--blue);padding:10px 0}
+.kp-queue{max-height:calc(100dvh - 40px);overflow-y:auto;overscroll-behavior:contain}
+#kp-work-detail{scroll-margin-top:12px}
 @media(max-width:800px){#kpreg-app .kp-work{grid-template-columns:1fr}.kp-queue{max-height:210px;overflow:auto}}
 </style>
 <link rel="stylesheet" href="theme-v2.css?v=20261130a">
@@ -1110,7 +1112,16 @@ function renderList(selectedRow){
   document.getElementById("kpNewBtn").onclick = function(){ location.hash = "#/kpreg/new"; };
   if (selected && listFilter.view === "work") {
     renderDetail(selected.l, false, document.getElementById("kp-work-detail"));
-    app.querySelectorAll("[data-pick]").forEach(function(b){b.onclick=function(){renderList(+b.dataset.pick);};});
+    app.querySelectorAll("[data-pick]").forEach(function(b){
+      b.onclick = function(){
+        var offset = b.closest(".kp-queue").scrollTop;
+        renderList(+b.dataset.pick);
+        app.querySelector(".kp-queue").scrollTop = offset;
+        var detail = app.querySelector("#kp-work-detail");
+        var rect = detail.firstElementChild.getBoundingClientRect();
+        if (rect.top < 0 || rect.bottom > innerHeight) detail.scrollIntoView({block:"start"});
+      };
+    });
   }
   wireListInteractions();
 }
@@ -1323,7 +1334,26 @@ function renderDetail(lead, isNew, panel){
     };
     document.getElementById("kpDelBtn").onclick = function(){
       if (!confirm('Удалить заявку «' + l.customer + '»? Это действие необратимо.')) return;
-      callServer("api_kpregDelete", l.row).then(function(){ location.hash = "#/kpreg/"; }).catch(showKpregError);
+      var button = this;
+      button.disabled = true;
+      button.textContent = "Удаляю…";
+      callServer("api_kpregDelete", l.row).then(function(){
+        cache.leads = cache.leads.filter(function(x){return x.row !== l.row;});
+        if (window.MPBK) MPBK.invalidate();
+        if (!button.isConnected) {
+          if (location.hash.indexOf("#/kpreg/") !== 0) return;
+          var current = document.querySelector(".kp-choice[aria-pressed=true]");
+          if (current) renderList(+current.dataset.pick);
+          return;
+        }
+        if (location.hash.indexOf("#/kpreg/lead/") === 0) history.replaceState(history.state,"","#/kpreg/");
+        renderList();
+      }).catch(function(msg){
+        if (!button.isConnected) return;
+        button.disabled = false;
+        button.textContent = "Удалить заявку";
+        document.getElementById("kp_notice").textContent = "Не удалось удалить заявку: " + msg;
+      });
     };
   }
 }

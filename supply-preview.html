@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Поставки по монтажам · МПБ</title><link rel="stylesheet" href="theme-v2.css">
+<style>
+*{box-sizing:border-box}body{margin:0}main{max-width:1180px;margin:auto;padding:32px 20px}header,.job-head,footer{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:14px}header{margin-bottom:22px}h1{margin:4px 0;font-size:clamp(23px,4vw,32px)}small,label{color:var(--muted)}header small{font-weight:600}button{font:inherit;color:var(--blue);background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 13px;cursor:pointer}button.primary{background:var(--blue);color:white}.job-head{align-items:flex-end}.job-head label{flex:1;min-width:170px}label,th{font-size:.84rem;font-weight:600}input{width:100%;margin-top:5px;border:1px solid var(--line);border-radius:8px;padding:9px;font:inherit;background:var(--card);color:var(--ink)}.eta{background:var(--blue-l);padding:10px 14px;border-radius:12px}.eta strong{display:block;color:var(--blue-d);margin-top:3px}.rows{overflow:auto;margin:20px 0 12px}table{width:100%;border-collapse:collapse;min-width:620px}th{text-align:left;color:var(--muted)}td,th{padding:5px}th:first-child{width:27%}th:nth-child(2){width:44%}td:last-child{width:42px}footer{margin-top:12px;color:var(--muted);font-size:.82rem}#status{color:var(--bad)}
+</style></head><body><main><header><div><small>МПБ · Шаблон</small><h1>Поставки по монтажам</h1></div><button class="primary" id="addJob">+ Добавить монтаж</button></header><div id="jobs"></div><footer>Пример заполнения. Изменения сохраняются в этом браузере.<span id="status" role="status"></span></footer></main>
+<template id="job"><section class="card"><div class="job-head"><label>Заказчик<input data-key="customer" placeholder="Название организации"></label><label>Наименование работы<input data-key="work" placeholder="Например, монтаж АПС"></label><div class="eta"><small>Последняя дата поставки</small><strong></strong></div></div><div class="rows"><table><thead><tr><th>Поставщик</th><th>Что заказано</th><th>Ожидаемая дата</th><th></th></tr></thead><tbody></tbody></table></div><button data-add>+ Поставка</button></section></template>
+<template id="line"><tr><td><input data-key="supplier" aria-label="Поставщик"></td><td><input data-key="equipment" aria-label="Что заказано"></td><td><input data-key="date" type="date" aria-label="Ожидаемая дата"></td><td><button data-remove aria-label="Убрать поставку" title="Убрать поставку">×</button></td></tr></template>
+<script>
+const key='mpb-supply-preview-v1';
+const blank=()=>({supplier:'',equipment:'',date:''});
+let jobs=[{customer:'ООО «Север»',work:'Монтаж АПС на складе',lines:[
+  {supplier:'Поставщик А',equipment:'Дымовые извещатели · 24 шт.',date:'2026-12-10'},
+  {supplier:'Поставщик Б',equipment:'Приёмно-контрольный прибор · 1 шт.',date:'2026-12-14'}
+]}];
+try{const saved=JSON.parse(localStorage.getItem(key));if(Array.isArray(saved)&&saved.every(j=>j&&Array.isArray(j.lines)))jobs=saved}catch{}
+const host=document.querySelector('#jobs');
+function save(){try{localStorage.setItem(key,JSON.stringify(jobs));document.querySelector('#status').textContent=''}catch{document.querySelector('#status').textContent='Браузер не смог сохранить изменения'}}
+function updateDate(section,job){
+  const rows=job.lines.filter(l=>l.equipment||l.supplier||l.date);
+  const latest=rows.map(l=>l.date).sort().pop();
+  section.querySelector('.eta strong').textContent=!rows.length?'—':rows.some(l=>!l.date)?'Дата уточняется':latest.split('-').reverse().join('.');
+}
+function bind(container,obj,onEdit){
+  container.querySelectorAll('input').forEach(input=>{
+    const field=input.dataset.key;input.value=obj[field]||'';
+    input.oninput=()=>{obj[field]=input.value;save();onEdit()};
+  });
+}
+function showJob(job){
+  const section=document.querySelector('#job').content.firstElementChild.cloneNode(true);
+  bind(section,job,()=>{});
+  function showLine(line){
+    const tr=document.querySelector('#line').content.firstElementChild.cloneNode(true);
+    bind(tr,line,()=>updateDate(section,job));
+    tr.querySelector('button').onclick=()=>{job.lines.splice(job.lines.indexOf(line),1);tr.remove();updateDate(section,job);save()};
+    section.querySelector('tbody').append(tr);return tr;
+  }
+  job.lines.forEach(showLine);updateDate(section,job);
+  section.querySelector('[data-add]').onclick=()=>{const line=blank();job.lines.push(line);showLine(line).querySelector('input').focus();save()};
+  host.append(section);return section;
+}
+jobs.forEach(showJob);
+document.querySelector('#addJob').onclick=()=>{const job={customer:'',work:'',lines:[blank()]};jobs.push(job);showJob(job).querySelector('input').focus();save()};
+</script></body></html>
