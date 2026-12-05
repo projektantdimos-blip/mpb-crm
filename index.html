@@ -118,6 +118,7 @@ input[type=text],input[type=date],input[type=tel],textarea,select{
   width:100%;padding:9px 10px;border:1px solid #b9c4d0;border-radius:8px;font:inherit;background:var(--card);color:var(--ink)}
 input:focus,select:focus,textarea:focus{outline:2px solid #9cc3e8;border-color:var(--blue)}
 textarea{resize:vertical;min-height:64px}
+#tasks-app .task-request summary{cursor:pointer;color:var(--blue);font-size:.85rem}#tasks-app .task-request summary b{display:inline-grid;place-items:center;border:1px solid currentColor;border-radius:50%;width:18px;height:18px}#tasks-app .task-request-body{padding:10px 0}#tasks-app .task-request-body label{display:block;margin:5px 0}#tasks-app .task-request [data-preview]{background:var(--surface-2);padding:8px}
 #tasks-app #f_comment{min-height:11rem;line-height:1.5;resize:vertical}
 
 .stepper{display:flex;gap:4px;flex-wrap:wrap;margin:6px 0 16px;overflow-x:auto;padding-bottom:4px}
@@ -330,6 +331,7 @@ textarea{resize:vertical;min-height:64px}
 @media(max-width:800px){#kpreg-app .kp-work{grid-template-columns:1fr}.kp-queue{max-height:210px;overflow:auto}}
 </style>
 <link rel="stylesheet" href="theme-v2.css?v=20261130a">
+<script src="task-request.js?v=20261205"></script>
 <script>try{var __t=localStorage.getItem("mpb_theme");if(__t)document.documentElement.setAttribute("data-theme",__t)}catch(e){}</script>
 </head>
 <body>
@@ -723,7 +725,7 @@ function renderDetail(task, isNew){
     +   '<div class="resp-readout"><span class="lbl" style="margin:0">Текущий ответственный:</span> <span class="badge person" id="respBadge" style="background:'+(PERSON_COLOR[respName]||'#888')+'">'+esc(respName)+'</span></div>'
     +   '<div class="row2">'
     +     '<label class="field"><span class="lbl">Заказчик</span><input type="text" id="f_customer" value="'+esc(t.customer)+'"></label>'
-    +     '<label class="field"><span class="lbl">Вид работы</span><select id="f_workType"></select></label>'
+    +     '<div><label class="field"><span class="lbl">Вид работы</span><select id="f_workType"></select></label><div class="task-request" id="taskRequest"></div></div>'
     +   '</div>'
     +   '<label class="field"><span class="lbl">Адрес объекта</span><input type="text" id="f_address" value="'+esc(t.address)+'"></label>'
     +   '<div class="row2">'
@@ -772,18 +774,21 @@ function renderDetail(task, isNew){
     var pools = window.MPBS;
     var names = pools ? pools.poolNames() : ["Стандартный"];
     var defaultName = pools ? pools.poolFor("").name : names[0];
+    names=names.filter(function(n){return n!=="Стандартный";});
+    if(!names.includes(defaultName))defaultName="";
     var value = chosen ? workType.value : isNew ? defaultName : (t.workType || "");
     workType.replaceChildren();
     if (names.indexOf(value) < 0) {
-      var legacy = new Option(value ? value + " (ранее сохранено)" : "Не указан", value);
+      var legacy = new Option(value ? value + " (ранее сохранено)" : "Выберите вид работы", value);
       legacy.disabled = true;
       workType.add(legacy);
     }
     names.forEach(function(name){workType.add(new Option(name,name));});
     workType.value = value;
+    window.mountTaskRequest(document.getElementById("taskRequest"),value);
     refreshStages();
   }
-  workType.onchange = function(){chosen = true;refreshStages(true);};
+  workType.onchange = function(){chosen = true;refreshStages(true);window.mountTaskRequest(document.getElementById("taskRequest"),workType.value);};
   workType.addEventListener("stage-pools-ready",fillWorkTypes);
   fillWorkTypes();
 
@@ -793,6 +798,7 @@ function renderDetail(task, isNew){
   }
 
   document.getElementById("saveBtn").onclick = function(){
+    if(isNew && !workType.value){workType.focus();window.alert("Выберите вид работы");return;}
     var data = {
       customer: document.getElementById("f_customer").value.trim(),
       workType: document.getElementById("f_workType").value.trim(),
