@@ -1546,8 +1546,14 @@ const CATALOG = [
   {
     id: 'install', title: 'Проведение монтажных и пусконаладочных работ', project: true,
     src: 'Новая позиция (по вашей просьбе 25.10.2026)',
-    rule: 'Отметьте системы, на которые выполняются монтаж и пусконаладка, — они перечисляются в скобках. Шифр проекта — если работы по проекту.',
-    fields: [{ id: 'systems', type: 'multi', label: 'Системы', options: SYSTEMS }, CODE_FIELD],
+    rule: 'Отметьте системы для монтажа и пусконаладки. Если шифра проекта нет, оставьте поле пустым.',
+    fields: [
+      { id: 'systems', type: 'multi', label: 'Системы', options: [
+        ...['СПС', 'СОУЭ'].map(s => ({ id: s, text: s, label: s, inline: true })),
+        ...SYSTEMS
+      ] },
+      { ...CODE_FIELD, label: 'Шифр проекта (необязательно)' }
+    ],
     lines: v => ['Проведение монтажных и пусконаладочных работ (' + (v.systems.length ? v.systems.join(', ') : MARK) + ')' + byCode(v)],
     check: v => v.systems.length ? null : { key: 'systems', msg: 'Отметьте хотя бы одну систему.' },
     example: { systems: ['СПС.СОУЭ', 'АО'] }
