@@ -299,6 +299,7 @@ td.pslot.over{outline:2px dashed var(--brand-2);outline-offset:-3px;background:v
   table.plgrid td::before,table.plgrid th::before{content:none}
   .plmonth{grid-template-columns:1fr}
 }
+.dayPlanRow{display:flex;align-items:center;gap:12px;padding:10px 12px;min-height:48px;box-sizing:border-box;border-bottom:1px solid var(--line);background:var(--card,#fff);cursor:pointer}.dayPlanRow input{width:22px;height:22px;flex:none}.dayPlanPick{margin-top:14px}.dayPlanPick summary,#dayPlanDate{padding:10px;min-height:44px;box-sizing:border-box}.dayPlanPick button{margin-top:8px;min-height:44px}
 </style>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -1170,7 +1171,60 @@ function planSlotHtml(di,si){
   }}
   return '<button class="plchip empty" data-pact="add" data-d="'+di+'" data-s="'+si+'" title="Добавить визит">+</button>';
 }
+var mobileDay = todayIso();
+function dayContext(){
+  var date=parseIso(mobileDay), month=date.getMonth()+1, yr=date.getFullYear(), day=(date.getDay()+6)%7;
+  planWeek=mondayIso(date);
+  var week=planWeekArr(), slots=week[day]||[], spec=planSpec(), prior={};
+  Object.entries((data.plan||{})[spec]||{}).forEach(function(pair){
+    pair[1].forEach(function(row,d){
+      var at=parseIso(pair[0]);at.setDate(at.getDate()+d);
+      if(at.getFullYear()!==yr||at.getMonth()+1!==month)return;
+      row.forEach(function(s,i){if(s&&s.t==="to")(prior[s.o]||(prior[s.o]=[])).push({week:pair[0],day:d,slot:i,date:isoD(at)})});
+    });
+  });
+  function status(o){return (((o.years||{})[yr]||{}).to||{})[month]||""}
+  return {day:day,month:month,yr:yr,slots:slots,spec:spec,prior:prior,status:status,
+    candidates:data.objects.filter(function(o){return o.spec===spec&&planned(o,month)&&status(o)!=="yes"&&!slots.some(function(s){return s&&s.t==="to"&&String(s.o)===String(o.id)})})};
+}
+function renderDayPlan(){
+  var ctx=dayContext(), free=PLAN_SLOTS-ctx.slots.filter(Boolean).length;
+  var html='<h3>План на день</h3><label>Дата выезда <input type="date" id="dayPlanDate" value="'+mobileDay+'"></label><p>'+esc(ctx.spec)+'</p>';
+  if(ctx.day>4)return html+'<p>Выходной · выезды планируются с понедельника по пятницу.</p>';
+  ctx.slots.filter(Boolean).forEach(function(s){
+    var o=s.m||planObj(s.o);if(!o)return;
+    var check=s.t==="to"&&(boss()||o.spec===me.name);
+    html+='<label class="dayPlanRow">'+(check?'<input type="checkbox" data-day-done="'+esc(String(o.id))+'" '+(ctx.status(o)==="yes"?'checked':'')+'>':'')+'<span><b>'+esc(o.name)+'</b><br><small>'+esc(o.address||"")+' · '+(s.t==="to"?"ТО":"Монтаж")+'</small></span></label>';
+  });
+  if(free===PLAN_SLOTS)html+='<p>Выездов пока нет</p>';
+  if(!free)return html+'<p>Все пять мест заняты</p>';
+  return html+'<details class="dayPlanPick"><summary>＋ Добавить непроведённые ТО</summary>'+ctx.candidates.map(function(o){
+    var dates=(ctx.prior[o.id]||[]).map(function(a){return a.date.split("-").reverse().join(".")});
+    return '<label class="dayPlanRow"><input type="checkbox" data-day-add="'+esc(String(o.id))+'"><span>'+esc(o.name)+'<br><small>'+esc(o.address||"")+(dates.length?' · Перенести с '+dates.join(", "):'')+'</small></span></label>';
+  }).join("")+(ctx.candidates.length?'<button class="primary" data-day-save>Добавить выбранные · мест '+free+'</button>':'<p>Нет непроведённых ТО для добавления</p>')+'</details>';
+}
+$("view").addEventListener("change",function(e){
+  var t=e.target;
+  if(t.id==="dayPlanDate"){if(t.value)mobileDay=t.value;render();return}
+  if(!t.hasAttribute("data-day-done"))return;
+  var ctx=dayContext(),o=planObj(t.dataset.dayDone);
+  if(!o||(!boss()&&o.spec!==me.name))return;
+  var y=o.years[ctx.yr]||(o.years[ctx.yr]=emptyYear()),v=t.checked?"yes":"";
+  y.to[ctx.month]=v;op({k:"cell",id:o.id,field:"to",year:ctx.yr,m:ctx.month,v:v});render();
+});
+$("view").addEventListener("click",function(e){
+  if(!e.target.closest("[data-day-save]"))return;
+  var ctx=dayContext(),chosen=Array.from($("view").querySelectorAll("[data-day-add]:checked"),function(el){return el.dataset.dayAdd});
+  if(!chosen.length){toast("Выберите объекты");return}
+  if(chosen.length>PLAN_SLOTS-ctx.slots.filter(Boolean).length){toast("В этот день недостаточно свободных мест");return}
+  chosen.forEach(function(id){
+    var o=ctx.candidates.find(function(item){return String(item.id)===id});if(!o)return;
+    (ctx.prior[id]||[]).forEach(function(a){data.plan[ctx.spec][a.week][a.day][a.slot]=null;op({k:"planSet",spec:ctx.spec,week:a.week,day:a.day,slot:a.slot,v:null})});
+    planSet(ctx.day,ctx.slots.findIndex(function(s){return !s}),{t:"to",o:o.id});
+  });render();
+});
 function renderPlan(){
+  if(window.matchMedia("(max-width: 760px)").matches)return renderDayPlan();
   var days=planWeekDays(),w=planWeekArr(),spec=planSpec();
   var c=planCounts(w),rem=planMonthList(spec).length;
   var h='<div class="mhead"><button class="ghost" data-pnav="-7">‹</button><b>'+planWeekLabel()+'</b><button class="ghost" data-pnav="7">›</button>'
