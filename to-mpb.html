@@ -1197,10 +1197,13 @@ function renderDayPlan(){
   var ctx=dayContext(), free=PLAN_SLOTS-ctx.slots.filter(Boolean).length;
   var html='<h3>План на день</h3><label>Дата выезда <input type="date" id="dayPlanDate" value="'+mobileDay+'"></label><p>'+esc(ctx.spec)+'</p>';
   if(ctx.day>4)return html+'<p>Выходной · выезды планируются с понедельника по пятницу.</p>';
-  ctx.slots.filter(Boolean).forEach(function(s){
+  ctx.slots.forEach(function(s,slot){
+    if(!s)return;
     var o=s.m||planObj(s.o);if(!o)return;
     var check=s.t==="to"&&(boss()||o.spec===me.name);
-    html+='<label class="dayPlanRow"'+visitColor(o,s.t)+'>'+(check?'<input type="checkbox" data-day-done="'+esc(String(o.id))+'" '+(ctx.status(o)==="yes"?'checked':'')+'>':'')+'<span><b>'+esc(o.name)+'</b><br><small>'+esc(o.address||"")+' · '+visitName(s.t)+'</small></span></label>';
+    var box=check?'<input type="checkbox" data-day-done="'+esc(String(o.id))+'" '+(ctx.status(o)==="yes"?'checked':'')+'>':'';
+    if(s.t==="mont"||s.t==="repair")box='<input type="checkbox" data-visit-done="'+slot+'" '+(s.done?'checked':'')+'>';
+    html+='<label class="dayPlanRow"'+visitColor(o,s.t)+'>'+box+'<span><b>'+esc(o.name)+'</b><br><small>'+esc(o.address||"")+' · '+visitName(s.t)+'</small></span></label>';
   });
   if(free===PLAN_SLOTS)html+='<p>Выездов пока нет</p>';
   if(!free)return html+'<p>Все пять мест заняты</p>';
@@ -1213,6 +1216,14 @@ function renderDayPlan(){
 $("view").addEventListener("change",function(e){
   var t=e.target;
   if(t.id==="dayPlanDate"){if(t.value)mobileDay=t.value;render();return}
+  if(t.hasAttribute("data-visit-done")){
+    var day=dayContext(),slot=Number(t.dataset.visitDone),item=day.slots[slot];
+    if(!item||(item.t!=="mont"&&item.t!=="repair"))return;
+    var visit=Object.assign({},item);delete visit.done;
+    item.done=t.checked;
+    op({k:"planDone",spec:day.spec,week:planWeek,day:day.day,slot:slot,visit:visit,done:t.checked});
+    render();return;
+  }
   if(!t.hasAttribute("data-day-done"))return;
   var ctx=dayContext(),o=planObj(t.dataset.dayDone);
   if(!o||(!boss()&&o.spec!==me.name))return;
