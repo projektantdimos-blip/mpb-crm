@@ -1473,6 +1473,15 @@ const CATALOG = [
     example: { basis: true }
   },
   {
+    id: 'maintenance_systems', title: 'Техническое обслуживание систем',
+    src: 'Позиция конструктора КП',
+    rule: 'Отметьте обслуживаемые системы.',
+    fields: [{ id: 'systems', type: 'multi', label: 'Обслуживаемые системы', options: SYSTEMS }],
+    lines: v => ['Техническое обслуживание (' + (v.systems.length ? v.systems.join(', ') : MARK) + ')'],
+    check: v => v.systems.length ? null : { key: 'systems', msg: 'Отметьте хотя бы одну систему.' },
+    example: { systems: ['СПС.СОУЭ', 'ВПВ'] }
+  },
+  {
     id: 'doors', title: 'Техническое обслуживание противопожарных дверей',
     src: 'Шаблоны для КП, строка 2',
     rule: 'Периодичность в формулировке фиксированная — «ежеквартально».',
