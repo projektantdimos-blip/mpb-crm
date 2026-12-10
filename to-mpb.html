@@ -238,6 +238,7 @@ table.plgrid th.plrowl{min-width:56px;width:56px;text-align:center;font-weight:7
 table.plgrid td{padding:5px 6px}
 .plchip{display:flex;align-items:center;gap:6px;width:100%;height:34px;padding:0 8px;border-radius:9px;border:1px solid var(--line);font:inherit;font-size:.74rem;text-align:left;position:relative;overflow:hidden;cursor:pointer;background:var(--card);color:var(--ink)}
 .plchip .plct{flex:none;font-weight:800;font-size:.6rem;padding:2px 6px;border-radius:6px;color:#fff}
+.plchip.plcomplete{display:grid;grid-template-columns:auto minmax(0,1fr);height:auto;min-height:44px;gap:0 6px;padding-block:4px}.plcomplete .plstatus{grid-column:1/-1;color:var(--ok);font-weight:700;font-size:.7rem}
 .plchip .plcn{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600;flex:1;min-width:0}
 .plchip.to{background:var(--ok-l);border-color:transparent}
 .plchip.to .plct{background:var(--ok)}
@@ -1163,18 +1164,22 @@ function visitColor(o,t){
   return ' style="border-left:4px solid '+color+';background:color-mix(in srgb,'+color+' 13%,var(--card))"';
 }
 function planSlotHtml(di,si){
-  var s=planWeekArr()[di][si];
-  if(s&&s.m){
-    return '<button class="plchip '+s.t+'" data-pact="edit" data-d="'+di+'" data-s="'+si+'" title="'+visitName(s.t)+' · '+esc(s.m.name)+' — '+esc(s.m.address||"")+'">'
-      +'<span class="plct">'+visitName(s.t)+'</span><span class="plcn">'+esc(s.m.name)+'</span>'
+  var s=planWeekArr()[di][si],o=s&&(s.m||planObj(s.o));
+  if(o){
+    var done=s.done===true;
+    if(s.t==="to"){
+      var date=parseIso(planWeek);
+      date.setDate(date.getDate()+di);
+      var record=(o.years||{})[date.getFullYear()];
+      done=!!(record&&record.to&&record.to[date.getMonth()+1]==="yes");
+    }
+    var vc=s.t==="to"&&VYZ[o.vyz]?VYZ[o.vyz].color:"";
+    var title=visitName(s.t)+" · "+o.name+" — "+(o.address||"")+(vc?" · выезд "+o.vyz:"")+(done?" · Выполнено":"");
+    return '<button class="plchip '+s.t+(vc?" vyz":"")+(done?" plcomplete":"")+'"'+(vc?' style="--vc:'+vc+'"':'')+' data-pact="edit" data-d="'+di+'" data-s="'+si+'" title="'+esc(title)+'">'
+      +'<span class="plct">'+visitName(s.t)+'</span><span class="plcn">'+esc(o.name)+'</span>'
+      +(done?'<span class="plstatus">✓ Выполнено</span>':'')
       +'<span class="plrm" data-pact="rm" data-d="'+di+'" data-s="'+si+'">✕</span></button>';
   }
-  if(s){var o=planObj(s.o);if(o){
-    var vc=(s.t==="to"&&o.vyz&&VYZ[o.vyz])?VYZ[o.vyz].color:"";
-    return '<button class="plchip '+s.t+(vc?" vyz":"")+'"'+(vc?' style="--vc:'+vc+'"':'')+' data-pact="edit" data-d="'+di+'" data-s="'+si+'" title="'+esc(o.name)+' — '+esc(o.address)+(vc?" · выезд "+o.vyz:"")+'">'
-      +'<span class="plct">'+visitName(s.t)+'</span><span class="plcn">'+esc(o.name)+'</span>'
-      +'<span class="plrm" data-pact="rm" data-d="'+di+'" data-s="'+si+'">✕</span></button>';
-  }}
   return '<button class="plchip empty" data-pact="add" data-d="'+di+'" data-s="'+si+'" title="Добавить визит">+</button>';
 }
 var mobileDay = todayIso();
