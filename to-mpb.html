@@ -241,7 +241,7 @@ table.plgrid td{padding:5px 6px}
 .plchip .plcn{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600;flex:1;min-width:0}
 .plchip.to{background:var(--ok-l);border-color:transparent}
 .plchip.to .plct{background:var(--ok)}
-.plchip.mont{background:var(--warn-l);border-color:transparent}
+.plchip.repair,.pltype.on[data-plt="repair"]{background:#eee5fa;border-color:#8462ac}.plchip.repair .plct{background:#79529d}.plchip.mont{background:var(--warn-l);border-color:transparent}
 .plchip.mont .plct{background:var(--warn)}
 .plchip.vyz{border-left:4px solid var(--vc);background:color-mix(in srgb,var(--vc) 13%,var(--card))}
 .plchip.vyz .plct{background:var(--vc)}
@@ -1156,17 +1156,23 @@ function planToolbar(){
   $("q").style.display=p?"none":"";
   $("year").style.display=p?"none":"";
 }
+function visitName(t){return {to:"ТО",mont:"Монтаж",repair:"Ремонт"}[t]||""}
+function visitColor(o,t){
+  var zone=o&&VYZ[o.vyz];
+  var color=t==="mont"?"var(--warn)":t==="repair"?"#8462ac":zone?zone.color:"var(--ok)";
+  return ' style="border-left:4px solid '+color+';background:color-mix(in srgb,'+color+' 13%,var(--card))"';
+}
 function planSlotHtml(di,si){
   var s=planWeekArr()[di][si];
   if(s&&s.m){
-    return '<button class="plchip mont" data-pact="edit" data-d="'+di+'" data-s="'+si+'" title="Монтаж · '+esc(s.m.name)+' — '+esc(s.m.address||"")+'">'
-      +'<span class="plct">Монтаж</span><span class="plcn">'+esc(s.m.name)+'</span>'
+    return '<button class="plchip '+s.t+'" data-pact="edit" data-d="'+di+'" data-s="'+si+'" title="'+visitName(s.t)+' · '+esc(s.m.name)+' — '+esc(s.m.address||"")+'">'
+      +'<span class="plct">'+visitName(s.t)+'</span><span class="plcn">'+esc(s.m.name)+'</span>'
       +'<span class="plrm" data-pact="rm" data-d="'+di+'" data-s="'+si+'">✕</span></button>';
   }
   if(s){var o=planObj(s.o);if(o){
     var vc=(s.t==="to"&&o.vyz&&VYZ[o.vyz])?VYZ[o.vyz].color:"";
     return '<button class="plchip '+s.t+(vc?" vyz":"")+'"'+(vc?' style="--vc:'+vc+'"':'')+' data-pact="edit" data-d="'+di+'" data-s="'+si+'" title="'+esc(o.name)+' — '+esc(o.address)+(vc?" · выезд "+o.vyz:"")+'">'
-      +'<span class="plct">'+(s.t==="to"?"ТО":"Монтаж")+'</span><span class="plcn">'+esc(o.name)+'</span>'
+      +'<span class="plct">'+visitName(s.t)+'</span><span class="plcn">'+esc(o.name)+'</span>'
       +'<span class="plrm" data-pact="rm" data-d="'+di+'" data-s="'+si+'">✕</span></button>';
   }}
   return '<button class="plchip empty" data-pact="add" data-d="'+di+'" data-s="'+si+'" title="Добавить визит">+</button>';
@@ -1194,13 +1200,14 @@ function renderDayPlan(){
   ctx.slots.filter(Boolean).forEach(function(s){
     var o=s.m||planObj(s.o);if(!o)return;
     var check=s.t==="to"&&(boss()||o.spec===me.name);
-    html+='<label class="dayPlanRow">'+(check?'<input type="checkbox" data-day-done="'+esc(String(o.id))+'" '+(ctx.status(o)==="yes"?'checked':'')+'>':'')+'<span><b>'+esc(o.name)+'</b><br><small>'+esc(o.address||"")+' · '+(s.t==="to"?"ТО":"Монтаж")+'</small></span></label>';
+    html+='<label class="dayPlanRow"'+visitColor(o,s.t)+'>'+(check?'<input type="checkbox" data-day-done="'+esc(String(o.id))+'" '+(ctx.status(o)==="yes"?'checked':'')+'>':'')+'<span><b>'+esc(o.name)+'</b><br><small>'+esc(o.address||"")+' · '+visitName(s.t)+'</small></span></label>';
   });
   if(free===PLAN_SLOTS)html+='<p>Выездов пока нет</p>';
   if(!free)return html+'<p>Все пять мест заняты</p>';
+  html+='<button class="ghost" data-pact="add" data-d="'+ctx.day+'" data-s="'+ctx.slots.findIndex(function(s){return !s})+'">＋ Добавить визит</button>';
   return html+'<details class="dayPlanPick"><summary>＋ Добавить непроведённые ТО</summary>'+ctx.candidates.map(function(o){
     var dates=(ctx.prior[o.id]||[]).map(function(a){return a.date.split("-").reverse().join(".")});
-    return '<label class="dayPlanRow"><input type="checkbox" data-day-add="'+esc(String(o.id))+'"><span>'+esc(o.name)+'<br><small>'+esc(o.address||"")+(dates.length?' · Перенести с '+dates.join(", "):'')+'</small></span></label>';
+    return '<label class="dayPlanRow"'+visitColor(o,"to")+'><input type="checkbox" data-day-add="'+esc(String(o.id))+'"><span>'+esc(o.name)+'<br><small>'+esc(o.address||"")+(dates.length?' · Перенести с '+dates.join(", "):'')+'</small></span></label>';
   }).join("")+(ctx.candidates.length?'<button class="primary" data-day-save>Добавить выбранные · мест '+free+'</button>':'<p>Нет непроведённых ТО для добавления</p>')+'</details>';
 }
 $("view").addEventListener("change",function(e){
@@ -1267,11 +1274,11 @@ function renderPlan(){
 }
 function openPlanPick(){
   var list=data.objects.slice().sort(function(a,b){return String(a.name).localeCompare(String(b.name),"ru")});
-  var mode=planPick.mode||"reg", pm=planPick.m||{}, isManual=planPick.t==="mont"&&mode==="manual";
+  var mode=planPick.mode||"reg", pm=planPick.m||{}, isManual=planPick.t!=="to"&&mode==="manual", fromTasks=planPick.t==="mont"&&mode==="tasks";
   var ov=document.createElement("div");ov.className="plveil";ov.innerHTML=
     '<div class="plbox"><div class="plhead"><span>Визит · '+PLAN_DN[planPick.d]+' '+planWeekDays()[planPick.d].label+'</span><button class="tbtn clr" data-plx="x">✕</button></div>'
-    +'<div class="pltypes"><button class="pltype'+(planPick.t==="to"?" on":"")+'" data-plt="to">ТО</button><button class="pltype'+(planPick.t==="mont"?" on":"")+'" data-plt="mont">Монтаж</button></div>'
-    +(planPick.t==="mont"?'<div class="plmodes"><button class="plmode'+(mode==="reg"?" on":"")+'" data-plm="reg">Из реестра</button><button class="plmode'+(mode==="manual"?" on":"")+'" data-plm="manual">Ввести вручную</button></div>':"")
+    +'<div class="pltypes"><button class="pltype'+(planPick.t==="to"?" on":"")+'" data-plt="to">ТО</button><button class="pltype'+(planPick.t==="mont"?" on":"")+'" data-plt="mont">Монтаж</button><button class="pltype'+(planPick.t==="repair"?" on":"")+'" data-plt="repair">Ремонт</button></div>'
+    +(planPick.t!=="to"?'<div class="plmodes">'+(planPick.t==="mont"?'<button class="plmode'+(fromTasks?' on':'')+'" data-plm="tasks">Из задач</button>':'')+'<button class="plmode'+(mode==="reg"?" on":"")+'" data-plm="reg">Из реестра</button><button class="plmode'+(mode==="manual"?" on":"")+'" data-plm="manual">Ввести вручную</button></div>':"")
     +(isManual
       ?'<div class="plform">'
         +'<label>Наименование<input id="plmName" value="'+esc(pm.name||"")+'" placeholder="Например: монтаж АУП"></label>'
@@ -1281,12 +1288,26 @@ function openPlanPick(){
         +'<label>Проект<input id="plmProj" value="'+esc(pm.project||"")+'" placeholder="Название или № проекта"></label>'
         +'<div class="plfoot"><button class="tbtn clr" data-plx="cancel">Отмена</button><button class="primary" data-pladd="1">Добавить</button></div>'
         +'</div>'
+       :fromTasks?'<div class="pllist" aria-live="polite">Загрузка монтажных задач…</div>'
       :'<input class="plsearch" placeholder="Поиск объекта…">'
         +'<div class="pllist">'+(list.length?list.map(function(o){return '<button class="plobj" data-plo="'+o.id+'"><b>'+esc(o.name)+'</b><small>'+esc(o.address||"—")+'</small></button>'}).join(""):'<div class="empty-msg">Нет объектов</div>')+'</div>'
         +'<div class="plfoot"><button class="tbtn clr" data-plx="cancel">Отмена</button></div>'
     )
     +'</div>';
   document.body.appendChild(ov);
+  if(fromTasks){
+    var target=ov.querySelector(".pllist");
+    api("to_installTasks",getPin()).then(function(items){
+      if(!ov.isConnected)return;
+      target.textContent=items.length?"":"Открытых монтажных задач нет";
+      items.forEach(function(m){
+        var b=document.createElement("button");b.className="plobj";
+        b.innerHTML="<b>"+esc(m.name)+"</b><small>"+esc([m.address,m.project].filter(Boolean).join(" · "))+"</small>";
+        b.onclick=function(){planSet(planPick.d,planPick.s,{t:"mont",m:m});ov.remove();render();toast("Монтаж добавлен в план")};
+        target.appendChild(b);
+      });
+    }).catch(function(){target.textContent="Не удалось загрузить задачи. Выберите «Из задач», чтобы повторить."});
+  }
   var s=ov.querySelector(".plsearch");
   if(s){s.oninput=function(){var q=this.value.toLowerCase();ov.querySelectorAll(".plobj").forEach(function(b){var o=planObj(b.dataset.plo);b.style.display=(o&&(o.name+" "+o.address).toLowerCase().indexOf(q)>=0)?"":"none"})};s.focus()}
   var nm=ov.querySelector("#plmName");if(nm)nm.focus();
@@ -1295,13 +1316,13 @@ function openPlanPick(){
     if(e.target===ov&&!t){ov.remove();return}
     if(!t)return;
     if(t.dataset.plx){ov.remove();return}
-    if(t.dataset.plt){planPick.t=t.dataset.plt;planPick.mode="reg";ov.remove();openPlanPick();return}
+    if(t.dataset.plt){planPick.t=t.dataset.plt;planPick.mode=planPick.t==="mont"?"tasks":"reg";ov.remove();openPlanPick();return}
     if(t.dataset.plm){planPick.mode=t.dataset.plm;ov.remove();openPlanPick();return}
     if(t.dataset.plo){planSet(planPick.d,planPick.s,{t:planPick.t,o:+t.dataset.plo});ov.remove();render();toast("Визит добавлен в план");return}
     if(t.dataset.pladd){
       var m={name:ov.querySelector("#plmName").value.trim(),address:ov.querySelector("#plmAddr").value.trim(),system:ov.querySelector("#plmSys").value.trim(),phone:ov.querySelector("#plmPhone").value.trim(),project:ov.querySelector("#plmProj").value.trim()};
       if(!m.name){ov.querySelector("#plmName").focus();toast("Укажите наименование");return}
-      planSet(planPick.d,planPick.s,{t:"mont",m:m});ov.remove();render();toast("Монтаж добавлен в план");return;
+      planSet(planPick.d,planPick.s,{t:planPick.t,m:m});ov.remove();render();toast("Визит добавлен в план");return;
     }
   });
 }
@@ -1314,7 +1335,7 @@ $("view").addEventListener("click",function(e){
     if(act==="rm"){planSet(di,si,null);render();toast("Визит убран из слота");return}
     if(act==="add"){planPick={d:di,s:si,t:"to",mode:"reg"};openPlanPick();return}
     var ex=planWeekArr()[di][si];
-    if(ex&&ex.m){planPick={d:di,s:si,t:"mont",mode:"manual",m:ex.m};openPlanPick();return}
+    if(ex&&ex.m){planPick={d:di,s:si,t:ex.t,mode:"manual",m:ex.m};openPlanPick();return}
     planPick={d:di,s:si,t:ex?ex.t:"to",mode:"reg"};openPlanPick();return;
   }
   if(t.dataset.padd){
