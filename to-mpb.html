@@ -306,6 +306,8 @@ table.plgrid td{padding:5px 6px}
   table.plgrid td::before,table.plgrid th::before{content:none}
   .plmonth{grid-template-columns:1fr}
 }
+.dayPlanRow .visitOpen{display:flex;align-items:center;justify-content:space-between;gap:8px;flex:1;min-width:0;min-height:48px;padding:6px 0;text-align:left;background:transparent;color:inherit;font:inherit;border:0;cursor:pointer;overflow-wrap:anywhere}
+.visitOpen b,.visitOpen small{display:block}.visitOpen b{margin:4px 0}.visitOpen small{color:var(--muted)}
 .dayPlanRow{display:flex;align-items:center;gap:12px;padding:10px 12px;min-height:48px;box-sizing:border-box;border-bottom:1px solid var(--line);background:var(--card,#fff);cursor:pointer}.dayPlanRow input{width:22px;height:22px;flex:none}.dayPlanPick{margin-top:14px}.dayPlanPick summary,#dayPlanDate{padding:10px;min-height:44px;box-sizing:border-box}.dayPlanPick button{margin-top:8px;min-height:44px}
 </style>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -479,7 +481,7 @@ function clientPhoneOf(o){var m=/(?:\+?7|8)[\s(]*\d{3}[\s)\-]*\d{3}[\s\-]*\d{2}[
 function clientNameOf(o){var s=String(o.client||""),m=/(?:\+?7|8)[\s(]*\d{3}[\s)\-]*\d{3}[\s\-]*\d{2}[\s\-]*\d{2}/.exec(s);if(m)s=s.replace(m[0]," ");return s.replace(/[(),;]/g," ").replace(/\s{2,}/g," ").trim()}
 function composeClient(name,phone){name=String(name||"").trim();phone=String(phone||"").trim();return name&&phone?name+" ("+phone+")":name||phone}
 function fullAddress(o){return /санкт/i.test(String(o.address||""))?o.address:"г. Санкт-Петербург, "+(o.address||"")}
-var IC={wrench:'<path d="M14.7 6.3a4 4 0 005 5l-9.4 9.4a2.1 2.1 0 01-3-3l9.4-9.4a4 4 0 00-2-2z"/>',user:'<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0116 0"/>',phone:'<path d="M5 4h4l2 5-2.5 1.5a15 15 0 006 6L16 14l5 2v4a2 2 0 01-2 2A16 16 0 013 6a2 2 0 012-2z"/>',check:'<path d="M20 6L9 17l-5-5"/>',x:'<path d="M18 6L6 18M6 6l12 12"/>',more:'<circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/>',camera:'<path d="M14.5 4h-5L7 7H4a2 2 0 00-2 2v9a2 2 0 002 2h16a2 2 0 002-2V9a2 2 0 00-2-2h-3z"/><circle cx="12" cy="13" r="3"/>'};
+var IC={pin:'<path d="M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 1116 0z"/><circle cx="12" cy="10" r="3"/>',wrench:'<path d="M14.7 6.3a4 4 0 005 5l-9.4 9.4a2.1 2.1 0 01-3-3l9.4-9.4a4 4 0 00-2-2z"/>',user:'<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0116 0"/>',phone:'<path d="M5 4h4l2 5-2.5 1.5a15 15 0 006 6L16 14l5 2v4a2 2 0 01-2 2A16 16 0 013 6a2 2 0 012-2z"/>',check:'<path d="M20 6L9 17l-5-5"/>',x:'<path d="M18 6L6 18M6 6l12 12"/>',more:'<circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/>',camera:'<path d="M14.5 4h-5L7 7H4a2 2 0 00-2 2v9a2 2 0 002 2h16a2 2 0 002-2V9a2 2 0 00-2-2h-3z"/><circle cx="12" cy="13" r="3"/>'};
 function ico(n){return '<svg viewBox="0 0 24 24">'+(IC[n]||"")+"</svg>"}
 function mapColor(o){var s=status(o);return s[1]==="bad"?"#d8453a":s[1]==="warn"?"#c98412":"#1f9d63"}
 function fillSpecs(){
@@ -1227,10 +1229,8 @@ function renderDayPlan(){
   ctx.slots.forEach(function(s,slot){
     if(!s)return;
     var o=s.m||planObj(s.o);if(!o)return;
-    var check=s.t==="to"&&(boss()||o.spec===me.name);
-    var box=check?'<input type="checkbox" data-day-done="'+esc(String(o.id))+'" '+(ctx.status(o)==="yes"?'checked':'')+'>':'';
-    if(s.t==="mont"||s.t==="repair")box='<input type="checkbox" data-visit-done="'+slot+'" '+(s.done?'checked':'')+'>';
-    html+='<div class="dayPlanRow"'+visitColor(o,s.t)+'><label style="display:flex;gap:8px;flex:1">'+box+'<span><b>'+esc(o.name)+'</b><br><small>'+esc(o.address||"")+' · '+visitName(s.t)+'</small></span></label><button class="ghost sm" data-pact="rm" data-d="'+ctx.day+'" data-s="'+slot+'">Снять</button></div>';
+    var done=s.t==="to"?ctx.status(o)==="yes":s.done===true;
+    html+='<div class="dayPlanRow"'+visitColor(o,s.t)+'><button class="visitOpen" data-visit="'+slot+'"><span><small>'+visitName(s.t)+(done?' · ✓ Выполнено':'')+'</small><b>'+esc(o.name)+'</b><small>'+esc(o.address||"")+'</small></span><span aria-hidden="true">›</span></button><button class="ghost sm" data-pact="rm" data-d="'+ctx.day+'" data-s="'+slot+'">Снять</button></div>';
   });
   if(free===PLAN_SLOTS)html+='<p>Выездов пока нет</p>';
   if(!free)return html+'<p>Все пять мест заняты</p>';
@@ -1243,21 +1243,68 @@ function renderDayPlan(){
 $("view").addEventListener("change",function(e){
   var t=e.target;
   if(t.id==="dayPlanDate"){if(t.value)mobileDay=t.value;render();return}
-  if(t.hasAttribute("data-visit-done")){
-    var day=dayContext(),slot=Number(t.dataset.visitDone),item=day.slots[slot];
-    if(!item||(item.t!=="mont"&&item.t!=="repair"))return;
-    var visit=Object.assign({},item);delete visit.done;
-    item.done=t.checked;
-    op({k:"planDone",spec:day.spec,week:planWeek,day:day.day,slot:slot,visit:visit,done:t.checked});
-    render();return;
-  }
-  if(!t.hasAttribute("data-day-done"))return;
-  var ctx=dayContext(),o=planObj(t.dataset.dayDone);
-  if(!o||(!boss()&&o.spec!==me.name))return;
-  var y=o.years[ctx.yr]||(o.years[ctx.yr]=emptyYear()),v=t.checked?"yes":"";
-  y.to[ctx.month]=v;op({k:"cell",id:o.id,field:"to",year:ctx.yr,m:ctx.month,v:v});render();
 });
+function showVisit(slot){
+  var ctx=dayContext(),s=ctx.slots[slot],o=s&&(s.m||planObj(s.o)),date=mobileDay;
+  if(!o)return;
+  var doc=document;
+  try{if(window.frameElement&&window.frameElement.id==="to-frame")doc=parent.document}catch(e){}
+  var dialog=doc.createElement("dialog");
+  dialog.className="mpbVisit";
+  var done=s.t==="to"?ctx.status(o)==="yes":s.done===true;
+  var name=s.m?o.contact:clientNameOf(o),phone=s.m?o.phone:clientPhoneOf(o);
+  function field(icon,label,value){
+    return '<div class="vField">'+ico(icon)+'<div><small>'+label+'</small><span>'+esc(value||"Не указано")+'</span></div></div>';
+  }
+  dialog.innerHTML='<style>'+
+    'dialog.mpbVisit{--vbg:#fff;--vink:#15233b;--vsub:#596b85;--vline:#e2e8f1;--vblue:#1f5c99;position:fixed;inset:auto 0 0;margin:0 auto;width:min(100%,480px);max-width:100%;max-height:92dvh;overflow:auto;overscroll-behavior:contain;border:0;border-radius:24px 24px 0 0;padding:14px 20px calc(20px + env(safe-area-inset-bottom));box-sizing:border-box;background:var(--vbg);color:var(--vink);font:16px/1.45 Onest,Segoe UI,sans-serif;overflow-wrap:anywhere;text-align:left}'+
+    '[data-theme=dark] dialog.mpbVisit{--vbg:#121f38;--vink:#e9effb;--vsub:#afbdd3;--vline:#34435e;--vblue:#8ac5ff}'+
+    '.mpbVisit::backdrop{background:rgba(9,24,49,.46)}.mpbVisit .vHead,.mpbVisit .vField{display:flex;gap:12px}.mpbVisit .vHead{align-items:center;justify-content:space-between}'+
+    '.mpbVisit .vField{padding:12px 0;border-top:1px solid var(--vline)}.mpbVisit svg{width:21px;height:21px;flex:none;stroke:var(--vblue);stroke-width:1.8;fill:none;stroke-linecap:round;stroke-linejoin:round}'+
+    '.mpbVisit small{display:block;color:var(--vsub);font-size:13px}.mpbVisit .vTitle{font-size:23px;font-weight:700;margin:12px 0 16px}'+
+    '.mpbVisit button{color:var(--vblue);background:var(--vbg);font:inherit;border:1px solid var(--vline);border-radius:14px;min-height:46px;cursor:pointer}.mpbVisit .vClose{width:46px;border-radius:50%;display:grid;place-items:center}.mpbVisit .vDone{width:100%;margin-top:10px;font-weight:600}'+
+    '.mpbVisit .vType{font-size:13px;font-weight:700;border-radius:8px;padding:4px 9px;background:color-mix(in srgb,currentColor 12%,var(--vbg))}'+
+    '</style><div class="vHead"><span class="vType">'+visitName(s.t)+'</span><small>'+date.split("-").reverse().join(".")+'</small><button class="vClose" aria-label="Закрыть">'+ico("x")+'</button></div>'+
+    '<div class="vTitle" id="mpbVisitTitle">'+esc(o.name)+'</div>'+field("user","ФИО заказчика",name)+field("phone","Телефон",phone)+field("pin","Адрес",o.address)+
+    (s.t!=="to"||boss()||o.spec===me.name?'<button class="vDone">'+(done?'✓ Выполнено · Отменить отметку':'Отметить выполненным')+'</button>':'');
+  dialog.setAttribute("aria-labelledby","mpbVisitTitle");
+  dialog.querySelector(".vType").style.color={to:"var(--ok,#168450)",mont:"var(--warn,#b06a08)",repair:"var(--purple,#9169c1)"}[s.t];
+  doc.body.appendChild(dialog);
+  dialog.onclose=function(){dialog.remove()};
+  dialog.querySelector(".vClose").onclick=function(){dialog.close()};
+  dialog.onclick=function(e){if(e.target===dialog&&e.clientY<dialog.getBoundingClientRect().top)dialog.close()};
+  dialog.showModal();
+  // Старые монтажные визиты не содержали имени. Не меняем сохранённый визит при просмотре.
+  if(s.t==="mont"&&s.m&&!name&&(o.address||o.project)&&o.phone){
+    api("to_installTasks",getPin()).then(function(items){
+      var matches=items.filter(function(m){return ["name","address","project","phone"].every(function(k){return (m[k]||"")===(o[k]||"")})});
+      if(dialog.open&&matches.length===1&&matches[0].contact)dialog.querySelector(".vField span").textContent=matches[0].contact;
+    }).catch(function(){});
+  }
+  var action=dialog.querySelector(".vDone");
+  if(action)action.onclick=function(){
+    dialog.close();
+    var latest=dayContext(),current=latest.slots[slot];
+    if(view!=="plan"||date!==mobileDay||ctx.spec!==latest.spec||JSON.stringify(current)!==JSON.stringify(s)){
+      toast("План изменился. Откройте визит заново.");return;
+    }
+    s=current;
+    if(s.t==="to"){
+      o=planObj(s.o);
+      if(!o||(!boss()&&o.spec!==me.name)||(latest.status(o)==="yes")!==done){toast("Статус ТО изменился. Откройте визит заново.");return}
+      var y=o.years[ctx.yr]||(o.years[ctx.yr]=emptyYear()),v=done?"":"yes";
+      y.to[ctx.month]=v;op({k:"cell",id:o.id,field:"to",year:ctx.yr,m:ctx.month,v:v});
+    }else{
+      var visit=Object.assign({},s);delete visit.done;
+      s.done=!done;
+      op({k:"planDone",spec:ctx.spec,week:planWeek,day:ctx.day,slot:slot,visit:visit,done:s.done});
+    }
+    render();
+  };
+}
 $("view").addEventListener("click",function(e){
+  var visit=e.target.closest("[data-visit]");
+  if(visit){showVisit(+visit.dataset.visit);return}
   if(!e.target.closest("[data-day-save]"))return;
   var ctx=dayContext(),chosen=Array.from($("view").querySelectorAll("[data-day-add]:checked"),function(el){return el.dataset.dayAdd});
   if(!chosen.length){toast("Выберите объекты");return}
@@ -1324,7 +1371,8 @@ function openPlanPick(){
         +'<label>Наименование<input id="plmName" value="'+esc(pm.name||"")+'" placeholder="Например: монтаж АУП"></label>'
         +'<label>Адрес<input id="plmAddr" value="'+esc(pm.address||"")+'" placeholder="Адрес объекта"></label>'
         +'<label>Система<input id="plmSys" value="'+esc(pm.system||"")+'" placeholder="СПС.СОУЭ / АО / ВПВ / АУП"></label>'
-        +'<label>Номер ответственного<input id="plmPhone" value="'+esc(pm.phone||"")+'" placeholder="+7 …"></label>'
+        +'<label>ФИО заказчика<input id="plmContact" maxlength="200" value="'+esc(pm.contact||"")+'"></label>'
+        +'<label>Телефон заказчика<input id="plmPhone" value="'+esc(pm.phone||"")+'" placeholder="+7 …"></label>'
         +'<label>Проект<input id="plmProj" value="'+esc(pm.project||"")+'" placeholder="Название или № проекта"></label>'
         +'<div class="plfoot"><button class="tbtn clr" data-plx="cancel">Отмена</button><button class="primary" data-pladd="1">Добавить</button></div>'
         +'</div>'
@@ -1360,7 +1408,7 @@ function openPlanPick(){
     if(t.dataset.plm){planPick.mode=t.dataset.plm;ov.remove();openPlanPick();return}
     if(t.dataset.plo){planSet(planPick.d,planPick.s,{t:planPick.t,o:+t.dataset.plo});ov.remove();render();toast("Визит добавлен в план");return}
     if(t.dataset.pladd){
-      var m={name:ov.querySelector("#plmName").value.trim(),address:ov.querySelector("#plmAddr").value.trim(),system:ov.querySelector("#plmSys").value.trim(),phone:ov.querySelector("#plmPhone").value.trim(),project:ov.querySelector("#plmProj").value.trim()};
+      var m={name:ov.querySelector("#plmName").value.trim(),address:ov.querySelector("#plmAddr").value.trim(),system:ov.querySelector("#plmSys").value.trim(),contact:ov.querySelector("#plmContact").value.trim(),phone:ov.querySelector("#plmPhone").value.trim(),project:ov.querySelector("#plmProj").value.trim()};
       if(!m.name){ov.querySelector("#plmName").focus();toast("Укажите наименование");return}
       planSet(planPick.d,planPick.s,{t:planPick.t,m:m});ov.remove();render();toast("Визит добавлен в план");return;
     }
