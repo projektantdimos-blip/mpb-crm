@@ -233,7 +233,7 @@ td input[type=text],td input[type=date],td select:not(.st){width:100%;min-width:
 .phgrid figcaption{font-size:.8rem;color:var(--muted);margin-top:4px;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
 
 /* ---- Загруженность: план специалиста на неделю (ТО + монтаж) ---- */
-table.plgrid{min-width:820px}
+table.plgrid{table-layout:fixed;width:100%;min-width:0}
 table.plgrid th.plrowl{min-width:56px;width:56px;text-align:center;font-weight:700}
 table.plgrid td{padding:5px 6px}
 .plchip{display:flex;align-items:center;gap:6px;width:100%;height:34px;padding:0 8px;border-radius:9px;border:1px solid var(--line);font:inherit;font-size:.74rem;text-align:left;position:relative;overflow:hidden;cursor:pointer;background:var(--card);color:var(--ink)}
@@ -261,15 +261,25 @@ table.plgrid td{padding:5px 6px}
 .plbar i{display:block;height:100%;background:var(--ok)}
 .plbar i.full{background:var(--bad)}.plbar i.mid{background:var(--warn)}
 .plload span{font-size:.66rem;color:var(--muted)}
-.plmonth{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-.plmi{display:flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:11px;padding:7px 9px;background:var(--card)}
-.plmi[style*="--vc"]{border-left:4px solid var(--vc)}
+.plmonth{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.plmi{display:flex;align-items:center;gap:6px;min-width:0;border:1px solid var(--line);border-left:3px solid var(--vc,var(--tone));border-radius:11px;padding:7px 8px;background:var(--card);cursor:pointer}
+.plmi:hover{border-color:var(--brand-2)}
 .vyzb{font-size:.62rem;font-weight:800;color:#fff;border-radius:7px;padding:2px 7px;flex:none;white-space:nowrap}
 .plmi .plmn{flex:1;min-width:0}
-.plmi .plmn b{display:block;font-size:.8rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.plmi .plmn small{display:block;color:var(--muted);font-size:.68rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.plmi .placts{display:flex;gap:5px;flex:none}
-.plveil{position:fixed;inset:0;background:rgba(10,20,40,.55);display:flex;align-items:flex-start;justify-content:center;padding:40px 12px;z-index:200;overflow:auto}
+.plmi .plmn b,.plmi .plmn small{display:block;white-space:normal;overflow-wrap:anywhere;font-size:.8rem}
+.plmi .plmn small{color:var(--muted);font-size:.72rem;margin-top:3px}
+.plmi .placts{display:flex;gap:4px;flex:none}
+.plmi .placts button{padding:5px 7px;font-size:.78rem;border-radius:8px;min-height:32px}
+.plveil{position:fixed;inset:0 0 auto;margin:0 auto;border:0;padding:0;background:transparent;overflow:auto;width:min(460px,96%);max-width:96%;border-radius:16px;overscroll-behavior:contain}
+.plveil::backdrop{background:rgba(10,20,40,.55)}
+.plveil .plbox,.plveil .plobj{color:var(--ink);white-space:normal;overflow-wrap:anywhere}
+.plveil .plfoot,.plveil .plmodes,.plveil .pltypes{flex-wrap:wrap}
+.plveil .plform input{width:100%;min-width:0}
+.plveil .plday{flex-direction:row;align-items:center;justify-content:space-between;min-height:42px}
+.plday:disabled{opacity:.55;cursor:default}
+.plveil .plweek{display:flex;gap:6px;align-items:center;justify-content:space-between;margin:12px 0}
+.plveil .plweek b{font-size:.85rem}
+.plveil .pllist+.pltypes{margin-top:12px}
 .plbox{background:var(--card);border-radius:16px;max-width:460px;width:100%;padding:14px;color:var(--ink);box-shadow:var(--shadow-m)}
 .plhead{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:.95rem;font-weight:700;margin-bottom:10px}
 .pltypes{display:flex;gap:6px;margin-bottom:10px}
@@ -292,19 +302,44 @@ table.plgrid td{padding:5px 6px}
 .plmi.dragging{opacity:.45;cursor:grabbing}
 .plchip[draggable]{cursor:grab}
 .plchip.dragging{opacity:.45}
-.plpool{margin-top:12px;padding:10px;border:1px dashed var(--line);border-radius:12px}
-.plpool .sec{margin:0 0 8px}
+.plpool{margin-top:12px;padding:12px;border:1px solid var(--line);border-radius:14px;background:var(--card);min-width:0;max-width:100%}
+.plpool .sec{margin:0;overflow-wrap:anywhere}
+.plpool .poolHead{display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;align-items:center;margin-bottom:10px}
+.plpool .poolHead button{padding:8px 12px;font-size:.84rem}
+.poolCols{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;align-items:start}
+.poolTo{grid-column:span 2;--tone:var(--ok)}
+.poolOther,.poolGroup,.poolJobs{min-width:0}
+.poolOther,.poolJobs{display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
+.poolOther{gap:14px}
+.poolGroup.mont{--tone:var(--warn)}
+.poolGroup.repair{--tone:#9365c5}
+.poolGroup h4{display:flex;align-items:center;flex-wrap:wrap;gap:6px;font-size:.87rem;color:var(--tone);border-bottom:2px solid color-mix(in srgb,var(--tone) 25%,var(--line));margin:0 0 7px;padding-bottom:5px}
+.poolGroup h4 small,.plpool .poolHint{color:var(--muted);font-weight:400;font-size:.74rem}
+.plpool .poolHint{margin-top:10px}
+.poolGroup h4 span{border-radius:12px;padding:2px 7px;font-size:.75rem;background:color-mix(in srgb,var(--tone) 10%,var(--card))}
+.plpool .empty-msg{grid-column:1/-1;font-size:.78rem;padding:10px;color:var(--muted)}
+.plpool .plmeta{display:flex;flex-wrap:wrap;gap:5px;align-items:center;color:var(--muted);font-size:.68rem;margin-top:4px}
+.plmeta .notDone{color:var(--bad);font-weight:600}
+@media(max-width:1100px){
+  .plmi .placts{flex-direction:column}
+  .plmi .placts button{font-size:.73rem;padding:4px 6px}
+  .plmi{gap:4px;padding:6px}
+}
 .plpool.over,td.pslot.over{outline:2px dashed var(--brand-2);outline-offset:-3px;background:var(--blue-l)!important}
 .tblwrap.plscroll{overflow-x:auto}
 @media(max-width:760px){
-  table.plgrid{min-width:700px;display:table}
+  table.plgrid{min-width:0;display:table}
   table.plgrid thead{display:table-header-group}
   table.plgrid tbody{display:table-row-group}
   table.plgrid tbody tr{display:table-row;border:0;margin:0;padding:0;box-shadow:none}
   table.plgrid td,table.plgrid th{display:table-cell;text-align:center}
   table.plgrid td{padding:5px 6px}
   table.plgrid td::before,table.plgrid th::before{content:none}
-  .plmonth{grid-template-columns:1fr}
+  .plmonth,.poolCols{grid-template-columns:minmax(0,1fr)}
+  .poolTo{grid-column:auto}
+  .plpool .poolHead button{width:100%;min-height:44px}
+  .plmi .placts button{min-height:44px;padding:6px 10px}
+  .plveil .plform input{font-size:16px}
 }
 .dayPlanRow .visitOpen{display:flex;align-items:center;justify-content:space-between;gap:8px;flex:1;min-width:0;min-height:48px;padding:6px 0;text-align:left;background:transparent;color:inherit;font:inherit;border:0;cursor:pointer;overflow-wrap:anywhere}
 .visitOpen b,.visitOpen small{display:block}.visitOpen b{margin:4px 0}.visitOpen small{color:var(--muted)}
@@ -429,7 +464,10 @@ function Y(o){return o.years[year]||(o.years[year]=emptyYear())}
 /* очередь изменений: отправляются на сервер пачками, интерфейс не перерисовывается */
 var pending=[],busy=false,tmr=null;
 function setSync(t,bad){var e=$("sync");e.textContent=t;e.style.color=bad?"var(--bad)":"var(--muted)"}
-function op(o){pending.push(o);setSync("Сохранение…");clearTimeout(tmr);tmr=setTimeout(flush,350)}
+function op(o){
+  if(o.queueId||o.k==="planMove")o.workOp=workId();
+  pending.push(o);setSync("Сохранение…");clearTimeout(tmr);tmr=setTimeout(flush,350);
+}
 function flush(){
   if(busy||!pending.length)return;
   busy=true;var ops=pending.splice(0);
@@ -1087,6 +1125,7 @@ function loadData(silent){
     rqFromHash();
     data=migrate({objects:r.objects,specialists:r.specialists,nextId:r.nextId});
     data.plan=r.plan||{};
+    data.workQueue=r.workQueue||{};
     $("login").style.display="none";
     applyRole();fillSpecs();render();setSync("Сохранено ✓");
   });
@@ -1108,7 +1147,7 @@ $("logout").onclick=function(){setPin("");pending=[];data={objects:[],specialist
 var lastLoad=Date.now();
 function toShown(){try{return !document.hidden&&(!window.frameElement||window.frameElement.offsetParent!==null)}catch(e){return !document.hidden}}
 window.__toRefresh=function(force){
-  if(!me||pending.length||busy||typingNow()||reqForm)return;
+  if(!me||pending.length||busy||typingNow()||reqForm||planDrag||document.querySelector(".plveil[open]"))return;
   if(!force&&Date.now()-lastLoad<60000)return;
   lastLoad=Date.now();loadData(true).catch(function(){});
 };
@@ -1125,24 +1164,25 @@ function p2n(n){return (n<10?"0":"")+n}
 function parseIso(s){var p=String(s).split("-");return new Date(+p[0],+p[1]-1,+p[2])}
 function mondayIso(d){var x=new Date(d);x.setHours(0,0,0,0);x.setDate(x.getDate()-((x.getDay()+6)%7));return x.getFullYear()+"-"+p2n(x.getMonth()+1)+"-"+p2n(x.getDate())}
 function planSpec(){return me.role==="spec"?me.name:($("specf").value||(data.specialists[0]||{}).name||"")}
-function planWeekDays(){
-  var m=parseIso(planWeek),out=[];
+function planWeekDays(week){
+  var m=parseIso(week||planWeek),out=[];
   for(var i=0;i<5;i++){var d=new Date(m);d.setDate(m.getDate()+i);out.push({name:PLAN_DN[i],label:p2n(d.getDate())+"."+p2n(d.getMonth()+1)});}
   return out;
 }
-function planWeekLabel(){
-  var m=parseIso(planWeek),e=new Date(m);e.setDate(m.getDate()+4);
-  return m.getDate()+" – "+e.getDate()+" "+MFULL[m.getMonth()].toLowerCase()+" "+m.getFullYear();
+function planWeekLabel(week){
+  var days=planWeekDays(week);
+  return days[0].label+" – "+days[4].label+" · "+parseIso(week||planWeek).getFullYear();
 }
-function planWeekArr(){
+function planWeekArr(week){
+  week=week||planWeek;
   var s=planSpec();var p=data.plan=data.plan||{};
   if(!p[s])p[s]={};
-  if(!p[s][planWeek])p[s][planWeek]=[[null,null,null,null,null],[null,null,null,null,null],[null,null,null,null,null],[null,null,null,null,null],[null,null,null,null,null]];
-  return p[s][planWeek];
+  if(!p[s][week])p[s][week]=Array.from({length:5},function(){return Array(PLAN_SLOTS).fill(null)});
+  return p[s][week];
 }
 function planObj(id){for(var i=0;i<data.objects.length;i++)if(String(data.objects[i].id)===String(id))return data.objects[i];return null}
 function planCounts(w){
-  var c={to:0,mont:0,filled:0,total:PLAN_SLOTS*5,free:0};
+  var c={to:0,mont:0,repair:0,filled:0,total:PLAN_SLOTS*5,free:0};
   w.forEach(function(day){day.forEach(function(s){if(s){c.filled++;c[s.t]=(c[s.t]||0)+1}})});
   c.free=c.total-c.filled;c.pct=Math.round(c.filled/c.total*100);
   return c;
@@ -1158,21 +1198,63 @@ function planMonthList(spec,m,yr){
   });
 }
 function vyzOrder(v){var k=Object.keys(VYZ);var i=v?k.indexOf(v):-1;return i<0?99:i;}
-function planMove(di,si,target){
+function workQueue(){
+  var spec=planSpec(),all=data.workQueue=data.workQueue||{};
+  return all[spec]||(all[spec]={});
+}
+function workId(){
+  return Array.from(crypto.getRandomValues(new Uint8Array(16)),function(b){return b.toString(16).padStart(2,"0")}).join("");
+}
+function queueSet(id,val){
+  var q=workQueue(),key=id||workId();
+  op({k:"queueSet",spec:planSpec(),queueId:key,visit:q[key]||null,v:val});
+  if(val)q[key]=val;else delete q[key];
+}
+function moveToDay(week,day){
+  planWeek=week;
+  if(window.matchMedia("(max-width: 760px)").matches){
+    var date=parseIso(week);date.setDate(date.getDate()+day);mobileDay=isoD(date);
+  }
+}
+function assignWork(id,day,slot,week){
+  var q=workQueue(),visit=q[id],row=planWeekArr(week)[day];
+  if(!visit){toast("Работа уже назначена или удалена");return}
+  if(!row||slot<0||row[slot]){toast("Место занято. Выберите свободное.");return}
+  op({k:"queuePlan",spec:planSpec(),queueId:id,visit:JSON.parse(JSON.stringify(visit)),day:day,slot:slot,week:week});
+  row[slot]=visit;delete q[id];
+  moveToDay(week,day);render();toast(visitName(visit.t)+" в плане · "+PLAN_DN[day]);
+}
+function planMove(di,si,target,week){
   var w=planWeekArr(),visit=w[di][si];
   if(!visit)return;
+  week=week||planWeek;
+  var change={k:"planMove",spec:planSpec(),week:planWeek,day:di,slot:si,visit:JSON.parse(JSON.stringify(visit)),target:target};
   if(target){
-    if(target[0]===di&&target[1]===si)return;
-    if(w[target[0]][target[1]]){toast("Место занято. Выберите свободное.");return}
-    w[target[0]][target[1]]=visit;
+    if(week===planWeek&&target[0]===di&&target[1]===si)return;
+    var dest=planWeekArr(week)[target[0]];
+    if(target[1]<0||dest[target[1]]){toast("Место занято. Выберите свободное.");return}
+    dest[target[1]]=visit;change.targetWeek=week;
+    moveToDay(week,target[0]);
+  }else if(visit.t!=="to"&&!visit.done){
+    change.queueId=workId();
+    workQueue()[change.queueId]=visit;
   }
   w[di][si]=null;
-  op({k:"planMove",spec:planSpec(),week:planWeek,day:di,slot:si,visit:JSON.parse(JSON.stringify(visit)),target:target});
-  render();toast(target?"Визит перенесён · "+PLAN_DN[target[0]]:"Визит снят с плана");
+  op(change);
+  render();toast(target?"Визит перенесён · "+PLAN_DN[target[0]]:change.queueId?"Работа возвращена в нераспределённые":"Визит снят с плана");
 }
-function planSet(di,si,val){planWeekArr()[di][si]=val;op({k:"planSet",spec:planSpec(),week:planWeek,day:di,slot:si,v:val})}
+function planSet(di,si,val){
+  var row=planWeekArr()[di];
+  op({k:"planSet",spec:planSpec(),week:planWeek,day:di,slot:si,v:JSON.parse(JSON.stringify(val)),expected:row[si]});
+  row[si]=val;
+}
 function planToolbar(){
   var p=view==="plan";
+  var first=$("specf").options[0];
+  if(first){
+    first.hidden=p;
+    first.textContent=p?(planSpec()||"Нет специалистов"):"Все специалисты";
+  }
   $("q").style.display=p?"none":"";
   $("year").style.display=p?"none":"";
 }
@@ -1194,11 +1276,11 @@ function planSlotHtml(di,si){
     }
     var vc=s.t==="to"&&VYZ[o.vyz]?VYZ[o.vyz].color:"";
     var title=visitName(s.t)+" · "+o.name+" — "+(o.address||"")+(vc?" · выезд "+o.vyz:"")+(done?" · Выполнено":"");
-    return '<button class="plchip '+s.t+(vc?" vyz":"")+(done?" plcomplete":"")+'"'+(vc?' style="--vc:'+vc+'"':'')+' draggable="true" data-pdrag="" data-pact="edit" data-d="'+di+'" data-s="'+si+'" title="'+esc(title)+'">'
+    return '<button class="plchip '+s.t+(vc?" vyz":"")+(done?" plcomplete":"")+'"'+(vc?' style="--vc:'+vc+'"':'')+(done?'':' draggable="true" data-pdrag=""')+' data-pact="edit" data-d="'+di+'" data-s="'+si+'" title="'+esc(title)+'">'
       +'<span class="plct">'+visitName(s.t)+'</span><span class="plcn">'+esc(o.name)+'</span>'
       +(done?'<span class="plstatus">✓ Выполнено</span>':'')
       +(s.t==="to"&&!done&&planned(o,date.getMonth()+1)?'<span class="plrm" title="Отметить проведено" data-pdone="'+o.id+'" data-month="'+(date.getMonth()+1)+'" data-year="'+date.getFullYear()+'">✓</span>':'')
-      +'<span class="plrm" title="Снять с плана" data-pact="rm" data-d="'+di+'" data-s="'+si+'">✕</span></button>';
+      +(done?'':'<span class="plrm" title="Снять с плана" data-pact="rm" data-d="'+di+'" data-s="'+si+'">✕</span>')+'</button>';
   }
   return '<button class="plchip empty" data-pact="add" data-d="'+di+'" data-s="'+si+'" title="Добавить визит">+</button>';
 }
@@ -1225,20 +1307,20 @@ function dayContext(){
 function renderDayPlan(){
   var ctx=dayContext(), free=PLAN_SLOTS-ctx.slots.filter(Boolean).length;
   var html='<h3>План на день</h3><label>Дата выезда <input type="date" id="dayPlanDate" value="'+mobileDay+'"></label><p>'+esc(ctx.spec)+'</p>';
-  if(ctx.day>4)return html+'<p>Выходной · выезды планируются с понедельника по пятницу.</p>';
+  if(ctx.day>4)return html+'<p>Выходной · выезды планируются с понедельника по пятницу.</p>'+renderPool();
   ctx.slots.forEach(function(s,slot){
     if(!s)return;
     var o=s.m||planObj(s.o);if(!o)return;
     var done=s.t==="to"?ctx.status(o)==="yes":s.done===true;
-    html+='<div class="dayPlanRow"'+visitColor(o,s.t)+'><button class="visitOpen" data-visit="'+slot+'"><span><small>'+visitName(s.t)+(done?' · ✓ Выполнено':'')+'</small><b>'+esc(o.name)+'</b><small>'+esc(o.address||"")+'</small></span><span aria-hidden="true">›</span></button><button class="ghost sm" data-pact="rm" data-d="'+ctx.day+'" data-s="'+slot+'">Снять</button></div>';
+    html+='<div class="dayPlanRow"'+visitColor(o,s.t)+'><button class="visitOpen" data-visit="'+slot+'"><span><small>'+visitName(s.t)+(done?' · ✓ Выполнено':'')+'</small><b>'+esc(o.name)+'</b><small>'+esc(o.address||"")+'</small></span><span aria-hidden="true">›</span></button>'+(done?'':'<button class="ghost sm" data-pact="rm" data-d="'+ctx.day+'" data-s="'+slot+'">Снять</button>')+'</div>';
   });
   if(free===PLAN_SLOTS)html+='<p>Выездов пока нет</p>';
-  if(!free)return html+'<p>Все пять мест заняты</p>';
+  if(!free)return html+'<p>Все пять мест заняты</p>'+renderPool();
   html+='<button class="ghost" data-pact="add" data-d="'+ctx.day+'" data-s="'+ctx.slots.findIndex(function(s){return !s})+'">＋ Добавить визит</button>';
   return html+'<details class="dayPlanPick"><summary>＋ Добавить непроведённые ТО</summary>'+ctx.candidates.map(function(o){
     var dates=(ctx.prior[o.id]||[]).map(function(a){return a.date.split("-").reverse().join(".")});
     return '<label class="dayPlanRow"'+visitColor(o,"to")+'><input type="checkbox" data-day-add="'+esc(String(o.id))+'"><span>'+esc(o.name)+'<br><small>'+esc(o.address||"")+(dates.length?' · Перенести с '+dates.join(", "):'')+'</small></span></label>';
-  }).join("")+(ctx.candidates.length?'<button class="primary" data-day-save>Добавить выбранные · мест '+free+'</button>':'<p>Нет непроведённых ТО для добавления</p>')+'</details>';
+  }).join("")+(ctx.candidates.length?'<button class="primary" data-day-save>Добавить выбранные · мест '+free+'</button>':'<p>Нет непроведённых ТО для добавления</p>')+'</details>'+renderPool();
 }
 $("view").addEventListener("change",function(e){
   var t=e.target;
@@ -1265,7 +1347,7 @@ function showVisit(slot){
     '.mpbVisit button{color:var(--vblue);background:var(--vbg);font:inherit;border:1px solid var(--vline);border-radius:14px;min-height:46px;cursor:pointer}.mpbVisit .vClose{width:46px;border-radius:50%;display:grid;place-items:center}.mpbVisit .vDone{width:100%;margin-top:10px;font-weight:600}'+
     '.mpbVisit .vType{font-size:13px;font-weight:700;border-radius:8px;padding:4px 9px;background:color-mix(in srgb,currentColor 12%,var(--vbg))}'+
     '</style><div class="vHead"><span class="vType">'+visitName(s.t)+'</span><small>'+date.split("-").reverse().join(".")+'</small><button class="vClose" aria-label="Закрыть">'+ico("x")+'</button></div>'+
-    '<div class="vTitle" id="mpbVisitTitle">'+esc(o.name)+'</div>'+field("user","ФИО заказчика",name)+field("phone","Телефон",phone)+field("pin","Адрес",o.address)+
+    '<div class="vTitle" id="mpbVisitTitle">'+esc(o.name)+'</div>'+field("user","ФИО заказчика",name)+field("phone","Телефон",phone)+field("pin","Адрес",o.address)+(s.m&&o.work?field("wrench","Что сделать",o.work):"")+
     (s.t!=="to"||boss()||o.spec===me.name?'<button class="vDone">'+(done?'✓ Выполнено · Отменить отметку':'Отметить выполненным')+'</button>':'');
   dialog.setAttribute("aria-labelledby","mpbVisitTitle");
   dialog.querySelector(".vType").style.color={to:"var(--ok,#168450)",mont:"var(--warn,#b06a08)",repair:"var(--purple,#9169c1)"}[s.t];
@@ -1332,7 +1414,7 @@ function renderPlan(){
     +'<div class="chip">ТО на неделе<b>'+c.to+'</b></div>'
     +'<div class="chip '+(rem?"bad":"ok")+'">Осталось ТО в месяце<b>'+rem+'</b></div>'
     +'</div>';
-  h+='<div class="legend"><span class="pill ok">ТО</span> обслуживание <span class="pill warn">Монтаж</span> монтажные работы · Сб–Вс выходные</div>';
+  h+='<div class="legend"><span class="pill ok">ТО · '+c.to+'</span><span class="pill warn">Монтажи · '+c.mont+'</span><span class="pill" style="background:#eee5fa;color:#79529d">Ремонты · '+c.repair+'</span></div>';
   h+='<div class="tblwrap plscroll"><table class="plgrid"><thead><tr><th class="plrowl">Слот</th>';
   days.forEach(function(d){h+='<th>'+d.name+'<br><small>'+d.label+'</small></th>'});
   h+='</tr></thead><tbody>';
@@ -1347,42 +1429,133 @@ function renderPlan(){
     h+='<td><div class="plload"><b class="'+cls+'">'+n+'/'+PLAN_SLOTS+'</b><div class="plbar"><i class="'+cls+'" style="width:'+pct+'%"></i></div><span>'+(PLAN_SLOTS-n?"свободно "+(PLAN_SLOTS-n):"полный")+'</span></div></td>';
   }
   h+='</tr></tbody></table></div>';
-  h+='<section class="plpool" data-pool><h3 class="sec">Нераспределённые ТО · '+MFULL[m-1]+' '+yr+' ('+ml.length+') <span style="font-weight:400;font-size:.8rem;color:var(--muted)">· Перетащите ТО сюда, чтобы снять с плана, или в свободное место другого дня</span></h3>';
-  h+=ml.length?('<div class="plmonth">'+ml.map(function(o){
-    var st=((o.years[yr]||{}).to||{})[m]==="no"?"bad":"warn";
-    var vv=o.vyz||"", vc=VYZ[vv]?VYZ[vv].color:"", vn=VYZ[vv]?VYZ[vv].name:"";
-    return '<div class="plmi" draggable="true" data-pdrag="'+o.id+'"'+(vc?' style="--vc:'+vc+'"':'')+'>'+
-      '<span class="vyzb" style="background:'+(vc||"#8a94a1")+'" title="'+(vn?esc(vn):"без выезда")+'">'+(vv?"Выезд "+vv:"без выезда")+'</span>'+
-      '<span class="pill '+st+'">'+(((o.years[yr]||{}).to||{})[m]==="no"?"не проведено":"без отметки")+'</span>'+
-      '<div class="plmn"><b>'+esc(o.name)+'</b><small>'+(vn?esc(vn)+" · ":"")+esc(o.address||"")+' · '+esc(o.period||"")+'</small></div>'+
-      '<div class="placts"><button class="ghost sm" data-padd="'+o.id+'">+ в план</button><button class="ghost sm" data-pdone="'+o.id+'" data-month="'+m+'" data-year="'+yr+'" title="Отметить проведено">✓</button></div></div>';
-  }).join('')+'</div>'):'<div class="empty-msg">Нет нераспределённых ТО</div>';
-  return h+'</section>';
+  return h+renderPool(ml,m,yr);
+}
+function workText(o){
+  return [o.address,o.work,o.system,o.project].filter(Boolean).join(" · ");
+}
+function renderPool(ml,m,yr){
+  var q=workQueue(),keys=Object.keys(q),mobile=!ml;
+  function group(kind,label,items){
+    return '<div class="poolGroup '+kind+'"><h4>'+label+' <span>'+items.length+'</span>'+
+      (kind==="poolTo"?'<small>'+MFULL[m-1]+' '+yr+'</small>':'')+'</h4><div class="'+(kind==="poolTo"?"plmonth":"poolJobs")+'">'+
+      (items.join("")||'<div class="empty-msg">Нет нераспределённых работ</div>')+'</div></div>';
+  }
+  function card(o,id,key){
+    var zone=!key&&VYZ[o.vyz],no=!key&&((o.years[yr]||{}).to||{})[m]==="no";
+    var meta=key?'':'<div class="plmeta">'+(zone?'<span class="vyzb" style="background:'+zone.color+'">Выезд '+esc(o.vyz)+'</span>':'Без выезда')+
+      '<span class="'+(no?'notDone':'')+'">'+(no?'Не проведено':'Без отметки')+'</span></div>';
+    var text=key?workText(o):[zone&&zone.name,o.address,o.period].filter(Boolean).join(" · ");
+    return '<div class="plmi" draggable="true" data-pdrag="'+esc(id)+'"'+(key?' data-queue="'+esc(key)+'"':'')+(zone?' style="--vc:'+zone.color+'"':'')+'>'+
+      '<div class="plmn"><b>'+esc(o.name)+'</b><small>'+esc(text)+'</small>'+meta+'</div>'+
+      '<div class="placts"><button class="ghost sm" data-schedule aria-label="Назначить день · '+esc(o.name)+'">В план</button>'+
+      (key?'':'<button class="ghost sm" data-pdone="'+esc(id)+'" data-month="'+m+'" data-year="'+yr+'" title="Отметить проведено">✓</button>')+'</div></div>';
+  }
+  function other(kind,label){
+    return group(kind,label,keys.filter(function(key){return q[key].t===kind}).map(function(key){
+      var job=q[key],o=job.m||planObj(job.o);
+      return card(o||{name:"Объект № "+job.o},"",key);
+    }));
+  }
+  return '<section class="plpool" data-pool><div class="poolHead"><h3 class="sec">'+(mobile?'Работы без даты':'Нераспределённые')+' ('+(keys.length+(ml||[]).length)+')</h3>'+
+    '<button class="primary" data-new-work>＋ Монтаж или ремонт</button></div><div class="poolCols">'+
+    (mobile?'':group("poolTo","ТО",ml.map(function(o){return card(o,o.id,"")})))+
+    '<div class="poolOther">'+other("mont","Монтажи")+other("repair","Ремонты")+'</div></div>'+
+    '<div class="poolHint">'+(mobile?'Нажмите на работу, чтобы выбрать день.':'Перетащите карточку в свободное место или нажмите на неё, чтобы выбрать день. Для возврата перетащите визит сюда.')+'</div></section>';
+}
+// Вкладка ТО растягивается до высоты списка. Диалог должен остаться в видимой части окна CRM.
+function planDialog(html){
+  var ov=document.createElement("dialog");ov.className="plveil";ov.innerHTML=html;
+  document.body.appendChild(ov);
+  var frame=window.frameElement,host=frame?parent:window;
+  function position(){
+    var rect=frame&&frame.getBoundingClientRect();
+    var top=rect?Math.max(0,-rect.top):0;
+    var height=rect?Math.min(rect.bottom,host.innerHeight)-Math.max(0,rect.top):innerHeight;
+    ov.style.maxHeight=Math.max(160,height-32)+"px";
+    ov.style.top=top+Math.max(12,(height-ov.offsetHeight)/2)+"px";
+  }
+  var observer=new ResizeObserver(position);
+  observer.observe(ov);
+  host.addEventListener("scroll",position,true);host.addEventListener("resize",position);
+  ov.addEventListener("close",function(){
+    observer.disconnect();host.removeEventListener("scroll",position,true);host.removeEventListener("resize",position);ov.remove();
+  });
+  ov.addEventListener("click",function(e){if(e.target===ov||e.target.closest("[data-plx]"))ov.close()});
+  position();ov.showModal();position();
+  return ov;
+}
+function showSchedule(source,week){
+  var key=source.key,slot=source.d!=null,job=slot?planWeekArr()[source.d][source.s]:key?workQueue()[key]:{t:"to",o:source.id};
+  if(!job)return;
+  var o=job.m||planObj(job.o)||{name:"Объект № "+job.o},days=planWeekDays(week),rows=planWeekArr(week);
+  var html='<div class="plbox"><div class="plhead"><span>'+visitName(job.t)+' · '+esc(o.name)+'</span><button class="tbtn clr" data-plx="x" aria-label="Закрыть">✕</button></div>'+
+    '<small>'+esc(job.m?workText(o):o.address)+'</small><div class="plweek"><button class="ghost sm" data-step="-7">‹</button><b>'+planWeekLabel(week)+'</b><button class="ghost sm" data-step="7">›</button></div>'+
+    '<div class="pllist">'+days.map(function(day,i){
+      var left=rows[i].filter(function(s){return !s}).length,here=slot&&week===planWeek&&source.d===i;
+      return '<button class="plobj plday" data-place="'+i+'"'+(!left||here?' disabled':'')+'><b>'+day.name+' · '+day.label+'</b><small>'+(here?'В плане':left?'Свободно '+left+' из 5':'Нет мест')+'</small></button>';
+    }).join("")+'</div><div class="plfoot">'+
+    (slot?'<button class="ghost sm" data-return>Снять с плана</button>':'')+
+    (key?'<button class="danger" data-delete-work>Удалить из очереди</button>':'')+
+    (slot||key?'<button class="ghost sm" data-edit-work>Изменить</button>':'')+'</div></div>';
+  var ov=planDialog(html);
+  ov.addEventListener("click",function(e){
+    var b=e.target.closest("button");if(!b||b.disabled||b.hasAttribute("data-plx"))return;
+    var a=b.dataset;
+    if(a.step){
+      var dt=parseIso(week);dt.setDate(dt.getDate()+Number(a.step));ov.close();showSchedule(source,mondayIso(dt));return;
+    }
+    if("deleteWork" in a){
+      if(confirm("Удалить работу «"+o.name+"» из нераспределённых?")){ov.close();queueSet(key,null);render()}
+      return;
+    }
+    if("editWork" in a){
+      ov.close();planPick={d:source.d,s:source.s,t:job.t,m:job.m,mode:job.m?"manual":"reg",queue:!!key,key:key};openPlanPick();return;
+    }
+    if("return" in a){ov.close();planMove(source.d,source.s,null);return}
+    if(a.place===undefined)return;
+    var di=+a.place,si=rows[di].findIndex(function(v){return !v});
+    if(si<0){toast("Нет свободных мест");return}
+    ov.close();
+    if(slot){planMove(source.d,source.s,[di,si],week);return}
+    if(key){assignWork(key,di,si,week);return}
+    moveToDay(week,di);planSet(di,si,job);render();toast("ТО добавлено в план");
+  });
 }
 function openPlanPick(){
-  var list=data.objects.slice().sort(function(a,b){return String(a.name).localeCompare(String(b.name),"ru")});
+  var queued=planPick.queue;
+  var list=data.objects.filter(function(o){return !queued||o.spec===planSpec()}).sort(function(a,b){return String(a.name).localeCompare(String(b.name),"ru")});
   var mode=planPick.mode||"reg", pm=planPick.m||{}, isManual=planPick.t!=="to"&&mode==="manual", fromTasks=planPick.t==="mont"&&mode==="tasks";
-  var ov=document.createElement("div");ov.className="plveil";ov.innerHTML=
-    '<div class="plbox"><div class="plhead"><span>Визит · '+PLAN_DN[planPick.d]+' '+planWeekDays()[planPick.d].label+'</span><button class="tbtn clr" data-plx="x">✕</button></div>'
-    +'<div class="pltypes"><button class="pltype'+(planPick.t==="to"?" on":"")+'" data-plt="to">ТО</button><button class="pltype'+(planPick.t==="mont"?" on":"")+'" data-plt="mont">Монтаж</button><button class="pltype'+(planPick.t==="repair"?" on":"")+'" data-plt="repair">Ремонт</button></div>'
+  var q=workQueue(),available=!queued&&!planWeekArr()[planPick.d][planPick.s]?Object.keys(q):[];
+  var ov=planDialog(
+    '<div class="plbox"><div class="plhead"><span>'+(queued?'Работа без даты · '+esc(planSpec()):'Визит · '+PLAN_DN[planPick.d]+' '+planWeekDays()[planPick.d].label)+'</span><button class="tbtn clr" data-plx="x">✕</button></div>'
+    +(available.length?'<details><summary style="cursor:pointer;margin-bottom:10px">Из нераспределённых монтажей и ремонтов ('+available.length+')</summary><div class="pllist">'+available.map(function(id){
+      var j=q[id],obj=j.m||planObj(j.o)||{name:"Объект № "+j.o};
+      return '<button class="plobj" data-from-queue="'+esc(id)+'"><b>'+visitName(j.t)+' · '+esc(obj.name)+'</b><small>'+esc(j.m?workText(obj):obj.address)+'</small></button>';
+    }).join("")+'</div></details>':'')
+    +'<div class="pltypes">'+(queued?'':'<button class="pltype'+(planPick.t==="to"?" on":"")+'" data-plt="to">ТО</button>')+'<button class="pltype'+(planPick.t==="mont"?" on":"")+'" data-plt="mont">Монтаж</button><button class="pltype'+(planPick.t==="repair"?" on":"")+'" data-plt="repair">Ремонт</button></div>'
     +(planPick.t!=="to"?'<div class="plmodes">'+(planPick.t==="mont"?'<button class="plmode'+(fromTasks?' on':'')+'" data-plm="tasks">Из задач</button>':'')+'<button class="plmode'+(mode==="reg"?" on":"")+'" data-plm="reg">Из реестра</button><button class="plmode'+(mode==="manual"?" on":"")+'" data-plm="manual">Ввести вручную</button></div>':"")
     +(isManual
       ?'<div class="plform">'
-        +'<label>Наименование<input id="plmName" value="'+esc(pm.name||"")+'" placeholder="Например: монтаж АУП"></label>'
-        +'<label>Адрес<input id="plmAddr" value="'+esc(pm.address||"")+'" placeholder="Адрес объекта"></label>'
-        +'<label>Система<input id="plmSys" value="'+esc(pm.system||"")+'" placeholder="СПС.СОУЭ / АО / ВПВ / АУП"></label>'
+        +'<label>Наименование<input id="plmName" maxlength="200" value="'+esc(pm.name||"")+'" placeholder="Название объекта"></label>'
+        +'<label>Адрес<input id="plmAddr" maxlength="300" value="'+esc(pm.address||"")+'" placeholder="Адрес объекта"></label>'
+        +'<label>Что сделать<input id="plmWork" maxlength="500" value="'+esc(pm.work||"")+'" placeholder="Краткое описание работ"></label>'
+        +'<label>Система<input id="plmSys" maxlength="100" value="'+esc(pm.system||"")+'" placeholder="СПС.СОУЭ / АО / ВПВ / АУП"></label>'
         +'<label>ФИО заказчика<input id="plmContact" maxlength="200" value="'+esc(pm.contact||"")+'"></label>'
-        +'<label>Телефон заказчика<input id="plmPhone" value="'+esc(pm.phone||"")+'" placeholder="+7 …"></label>'
-        +'<label>Проект<input id="plmProj" value="'+esc(pm.project||"")+'" placeholder="Название или № проекта"></label>'
-        +'<div class="plfoot"><button class="tbtn clr" data-plx="cancel">Отмена</button><button class="primary" data-pladd="1">Добавить</button></div>'
+        +'<label>Телефон заказчика<input id="plmPhone" maxlength="100" value="'+esc(pm.phone||"")+'" placeholder="+7 …"></label>'
+        +'<label>Проект<input id="plmProj" maxlength="200" value="'+esc(pm.project||"")+'" placeholder="Название или № проекта"></label>'
+        +'<div class="plfoot"><button class="tbtn clr" data-plx="cancel">Отмена</button><button class="primary" data-pladd="1">'+(queued?'Сохранить без даты':'Сохранить')+'</button></div>'
         +'</div>'
        :fromTasks?'<div class="pllist" aria-live="polite">Загрузка монтажных задач…</div>'
       :'<input class="plsearch" placeholder="Поиск объекта…">'
         +'<div class="pllist">'+(list.length?list.map(function(o){return '<button class="plobj" data-plo="'+o.id+'"><b>'+esc(o.name)+'</b><small>'+esc(o.address||"—")+'</small></button>'}).join(""):'<div class="empty-msg">Нет объектов</div>')+'</div>'
         +'<div class="plfoot"><button class="tbtn clr" data-plx="cancel">Отмена</button></div>'
     )
-    +'</div>';
-  document.body.appendChild(ov);
+    +'</div>');
+  function saveVisit(job){
+    if(queued)queueSet(planPick.key,job);else planSet(planPick.d,planPick.s,job);
+    ov.close();render();toast(queued?"Работа сохранена без даты":"Визит сохранён");
+  }
   if(fromTasks){
     var target=ov.querySelector(".pllist");
     api("to_installTasks",getPin()).then(function(items){
@@ -1391,7 +1564,7 @@ function openPlanPick(){
       items.forEach(function(m){
         var b=document.createElement("button");b.className="plobj";
         b.innerHTML="<b>"+esc(m.name)+"</b><small>"+esc([m.address,m.project].filter(Boolean).join(" · "))+"</small>";
-        b.onclick=function(){planSet(planPick.d,planPick.s,{t:"mont",m:m});ov.remove();render();toast("Монтаж добавлен в план")};
+        b.onclick=function(){saveVisit({t:"mont",m:m})};
         target.appendChild(b);
       });
     }).catch(function(){target.textContent="Не удалось загрузить задачи. Выберите «Из задач», чтобы повторить."});
@@ -1400,37 +1573,44 @@ function openPlanPick(){
   if(s){s.oninput=function(){var q=this.value.toLowerCase();ov.querySelectorAll(".plobj").forEach(function(b){var o=planObj(b.dataset.plo);b.style.display=(o&&(o.name+" "+o.address).toLowerCase().indexOf(q)>=0)?"":"none"})};s.focus()}
   var nm=ov.querySelector("#plmName");if(nm)nm.focus();
   ov.addEventListener("click",function(e){
-    var t=e.target.closest("[data-plx],[data-plt],[data-plm],[data-plo],[data-pladd]");
-    if(e.target===ov&&!t){ov.remove();return}
+    var t=e.target.closest("[data-from-queue],[data-plt],[data-plm],[data-plo],[data-pladd]");
     if(!t)return;
-    if(t.dataset.plx){ov.remove();return}
-    if(t.dataset.plt){planPick.t=t.dataset.plt;planPick.mode=planPick.t==="mont"?"tasks":"reg";ov.remove();openPlanPick();return}
-    if(t.dataset.plm){planPick.mode=t.dataset.plm;ov.remove();openPlanPick();return}
-    if(t.dataset.plo){planSet(planPick.d,planPick.s,{t:planPick.t,o:+t.dataset.plo});ov.remove();render();toast("Визит добавлен в план");return}
+    if(t.dataset.fromQueue){ov.close();assignWork(t.dataset.fromQueue,planPick.d,planPick.s,planWeek);return}
+    if(t.dataset.plt||t.dataset.plm){
+      if(isManual)planPick.m=manualVisit();
+      if(t.dataset.plt){planPick.t=t.dataset.plt;planPick.mode=queued?"manual":planPick.t==="mont"?"tasks":"reg"}
+      else planPick.mode=t.dataset.plm;
+      ov.close();openPlanPick();return;
+    }
+    if(t.dataset.plo){saveVisit({t:planPick.t,o:+t.dataset.plo});return}
     if(t.dataset.pladd){
-      var m={name:ov.querySelector("#plmName").value.trim(),address:ov.querySelector("#plmAddr").value.trim(),system:ov.querySelector("#plmSys").value.trim(),contact:ov.querySelector("#plmContact").value.trim(),phone:ov.querySelector("#plmPhone").value.trim(),project:ov.querySelector("#plmProj").value.trim()};
+      var m=manualVisit();
       if(!m.name){ov.querySelector("#plmName").focus();toast("Укажите наименование");return}
-      planSet(planPick.d,planPick.s,{t:planPick.t,m:m});ov.remove();render();toast("Визит добавлен в план");return;
+      saveVisit({t:planPick.t,m:m});
     }
   });
+  function manualVisit(){
+    function field(name){return ov.querySelector("#plm"+name).value.trim()}
+    return {name:field("Name"),address:field("Addr"),work:field("Work"),system:field("Sys"),contact:field("Contact"),phone:field("Phone"),project:field("Proj")};
+  }
 }
 $("view").addEventListener("click",function(e){
   if(view!=="plan")return;
-  var t=e.target.closest("[data-pnav],[data-pact],[data-padd],[data-pdone]");if(!t)return;
+  var t=e.target.closest("[data-pnav],[data-pact],[data-new-work],[data-pdone],.plmi");if(!t)return;
+  if(t.hasAttribute("data-new-work")){
+    if(!planSpec()){toast("Сначала добавьте специалиста");return}
+    planPick={queue:true,t:"mont",mode:"manual"};openPlanPick();return;
+  }
+  if(t.classList.contains("plmi")){
+    showSchedule({key:t.dataset.queue,id:+t.dataset.pdrag},planWeek);return;
+  }
   if(t.dataset.pnav){var n=+t.dataset.pnav,d=parseIso(planWeek);if(n===0)planWeek=mondayIso(new Date());else{d.setDate(d.getDate()+n);planWeek=mondayIso(d)}render();return}
   if(t.dataset.pact){
     var di=+t.dataset.d,si=+t.dataset.s,act=t.dataset.pact;
     if(act==="rm"){planMove(di,si,null);return}
     if(act==="add"){planPick={d:di,s:si,t:"to",mode:"reg"};openPlanPick();return}
-    var ex=planWeekArr()[di][si];
-    if(ex&&ex.m){planPick={d:di,s:si,t:ex.t,mode:"manual",m:ex.m};openPlanPick();return}
-    planPick={d:di,s:si,t:ex?ex.t:"to",mode:"reg"};openPlanPick();return;
-  }
-  if(t.dataset.padd){
-    var w=planWeekArr(),free=null;
-    for(var a=0;a<5&&!free;a++)for(var b=0;b<PLAN_SLOTS;b++)if(!w[a][b]){free=[a,b];break}
-    if(!free){toast("Нет свободных слотов на неделе");return}
-    planSet(free[0],free[1],{t:"to",o:+t.dataset.padd});render();toast("ТО добавлено в план · "+PLAN_DN[free[0]]);return;
+    if(t.classList.contains("plcomplete")){toast(t.title);return}
+    showSchedule({d:di,s:si},planWeek);return;
   }
   if(t.dataset.pdone){
     var oid=+t.dataset.pdone,o=planObj(oid);if(!o)return;
@@ -1448,7 +1628,7 @@ function clearPlanDrag(){
 function planDropZone(e){
   if(view!=="plan"||!planDrag||!planDrag.isConnected)return null;
   var zone=e.target.closest("[data-pd],[data-pool]");
-  if(zone&&zone.hasAttribute("data-pool")&&!planDrag.matches(".plchip.to"))return null;
+  if(zone&&zone.hasAttribute("data-pool")&&!planDrag.matches(".plchip"))return null;
   return zone;
 }
 $("view").addEventListener("dragstart",function(e){
@@ -1475,6 +1655,7 @@ $("view").addEventListener("drop",function(e){
   if(src.hasAttribute("data-d")){
     planMove(+src.dataset.d,+src.dataset.s,target);return;
   }
+  if(src.dataset.queue&&target){assignWork(src.dataset.queue,target[0],target[1],planWeek);return}
   var o=planObj(src.dataset.pdrag);
   if(!o||!target)return;
   if(planWeekArr()[target[0]][target[1]]){toast("Место занято. Выберите свободное.");return}
@@ -1515,8 +1696,10 @@ $("view").addEventListener("click",function(e){
   }
   if(t.dataset.delspec){
     var tr=t.closest("tr"),idx=+tr.dataset.si,s=data.specialists[idx];
-    if(confirm("Удалить специалиста «"+s.name+"»? Его объекты останутся без специалиста, его PIN будет удалён.")){
+    if(confirm("Удалить специалиста «"+s.name+"»? Его объекты останутся без специалиста, план, очередь работ и PIN будут удалены.")){
       data.objects.forEach(function(o){if(o.spec===s.name)o.spec=""});
+      if(data.plan)delete data.plan[s.name];
+      if(data.workQueue)delete data.workQueue[s.name];
       data.specialists.splice(idx,1);delete pins[s.name];op({k:"specDel",name:s.name});fillSpecs();render();
     }return;
   }
@@ -1534,6 +1717,9 @@ $("view").addEventListener("change",function(e){
       var old=s.name,nv=t.value.trim();
       if(!nv||data.specialists.some(function(x){return x!==s&&x.name===nv})){t.value=old;toast("Имя пустое или уже есть");return}
       s.name=nv;data.objects.forEach(function(o){if(o.spec===old)o.spec=nv});
+      [data.plan,data.workQueue].forEach(function(store){
+        if(store&&old!==nv&&store[old]){store[nv]=store[old];delete store[old]}
+      });
       if(pins[old]){pins[nv]=pins[old];delete pins[old]}
       op({k:"specSet",name:old,f:"name",v:nv});fillSpecs();
     }else{s.phone=t.value;op({k:"specSet",name:s.name,f:"phone",v:t.value})}
