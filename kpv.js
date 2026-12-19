@@ -85,19 +85,22 @@
   /* ====================================================== версии КП ====================================================== */
   function snapshot() {
     var s = K().state;
-    return JSON.parse(JSON.stringify({ num: s.num, date: s.date, object: s.object, address: s.address, noAddress: s.noAddress, deadline: s.deadline, services: s.services, custom: s.custom }));
+    var copy = structuredClone(s);
+    if (copy.sites) copy.sites.forEach(function (site) {
+      Object.keys(site.services).forEach(function (id) { if (!site.services[id].on) delete site.services[id]; });
+    });
+    return copy;
   }
   function need() { if (!C.loggedIn || !C.loggedIn()) { U.toast("Войдите в «Личном кабинете» — версии хранятся на сервере"); return false; } return true; }
   P.saveVersion = function () {
     if (!need()) return;
-    var s = issued, num = String(s.num || "").trim();
-      if (num) MPBK.registerKp({model:model, name:s.object, address:s.address, total:amount, num:num, phone:th.peer || ""}).catch(function(e){U.toast("Ошибка записи КП: "+e);});
+    var s = snapshot(), num = String(s.num || "").trim();
     if (!num) { U.toast("Сначала укажите № предложения"); return; }
     var total = K().total();
-    var v = U.xmodal('<h3>Сохранить версию КП № ' + E(num) + '</h3><p class="x-sub">' + E(s.object || "без названия") + " · итого " + money(total) + '</p><div class="x-field"><label>Что изменилось (необязательно)</label><input type="text" id="kvNote" maxlength="300" placeholder="Например: скидка 10%, добавили ТО дверей"></div>'
+    var v = U.xmodal('<h3>Сохранить версию КП № ' + E(num) + '</h3><p class="x-sub">' + E(s.object || "без названия") + " · итого " + (s.sites ? E(K().model().total) : money(total)) + '</p><div class="x-field"><label>Что изменилось (необязательно)</label><input type="text" id="kvNote" maxlength="300" placeholder="Например: скидка 10%, добавили ТО дверей"></div>'
       + '<div class="x-field"><label>Статус</label><select id="kvSt">' + Object.keys(ST).map(function (k) { return '<option value="' + k + '">' + ST[k][0] + "</option>"; }).join("") + '</select></div><div class="x-err" id="kvErr"></div><div class="x-row"><button class="x-btn ghost" onclick="MPBT.closeModal()">Отмена</button><button class="x-btn primary" id="kvGo">Сохранить</button></div>');
     $("kvGo").onclick = function () {
-      C.call("/kp/versions", { body: { num: num, object: s.object || "", total: total, state: snapshot(), note: $("kvNote").value, status: $("kvSt").value } })
+      C.call("/kp/versions", { body: { num: num, object: s.object || "", total: total, state: s, note: $("kvNote").value, status: $("kvSt").value } })
         .then(function (r) { T.closeModal(); U.toast("Сохранено: КП № " + num + ", версия " + r.version); }).catch(function (e) { $("kvErr").textContent = String(e); });
     };
   };
@@ -129,6 +132,14 @@
     return s;
   }
   function compareDlg(a, b, la, lb) {
+    if (a.sites || b.sites) {
+      var column = function(s,label) {
+        var statuses = (s.sites || []).map(function(site,i){return (i+1)+". "+site.object+" — "+({yes:"Согласовано",no:"Отказ"}[site.status]||"На рассмотрении");});
+        return '<div style="min-width:0;flex:1"><b>'+E(label)+'</b><div style="white-space:pre-wrap;overflow-wrap:anywhere">'+E(K().textFor(s)+"\n"+statuses.join("\n"))+'</div></div>';
+      };
+      U.xmodal('<h3>Сравнение КП</h3><div style="display:flex;gap:16px">'+column(a,la)+column(b,lb)+'</div>',true);
+      return;
+    }
     var cat = K().CATALOG, d = diff(a, b, cat), ta = totalOf(a, cat), tb = totalOf(b, cat), dl = tb - ta;
     U.xmodal("<h3>Что изменилось</h3><p class=\"x-sub\">" + E(la) + " → " + E(lb) + "</p>"
       + (d.map(function (x) { return '<div class="cmd"><span class="x-pill ' + (x[0] === "add" ? "ok" : x[0] === "del" ? "over" : "soon") + '">' + (x[0] === "add" ? "+" : x[0] === "del" ? "−" : "≈") + "</span><span>" + E(x[1]) + "</span></div>"; }).join("") || '<div class="x-empty">Различий в услугах и ценах нет</div>')
@@ -188,24 +199,16 @@
   };
 
   /* ---------- отправить КП в чат ---------- */
-  function kpText() {
-    var m = K().model(), nb = /\u00a0/g;
-    var lines = ["Коммерческое предложение № " + m.num + " от " + m.date, "Объект: " + m.object];
-    if (m.address) lines.push(m.address);
-    lines.push("");
-    m.rows.forEach(function (r, i) { lines.push((i + 1) + ". " + r.lines.join(" ") + " — " + r.priceLines.join(" / ")); });
-    lines.push("", "Итого: " + m.total + " (НДС не облагается, АУСН)", "");
-    m.note.forEach(function (n) { lines.push(n); });
-    return lines.join("\n").replace(nb, " ");
-  }
+  function kpText() { return K().textFor(snapshot()); }
   function doSend(th) {
     var text = kpText(), res = K().check();
     if (!res.ok && !confirm("В КП есть незаполненные или неверные поля (" + res.errors.length + "). Отправить всё равно?")) return;
     if (!confirm("Отправить КП в диалог «" + (th.title || th.id) + "»?\n\n" + text.slice(0, 400) + (text.length > 400 ? "…" : ""))) return;
-    var issued = snapshot(), amount = K().total(), model = K().model();
+    var issued = snapshot(), amount = K().total(), model = K().model(), address = K().address();
     window.__chatSend(th.id, text).then(function () {
       T.closeModal(); U.toast("КП отправлено в диалог «" + (th.title || th.id) + "»");
-      var s = K().state, num = String(s.num || "").trim();
+      var s = issued, num = String(s.num || "").trim();
+      if (num && window.MPBK && MPBK.registerKp) MPBK.registerKp({model:model,name:s.object,address:address,total:amount,num:num,phone:th.peer || ""}).catch(function(e){U.toast("Ошибка записи КП: "+e);});
       if (num && C.loggedIn && C.loggedIn()) C.call("/kp/versions", { body: { num: num, object: s.object || "", total: amount, state: issued, note: "Отправлено в чат: " + (th.title || th.id), status: "sent" } }).then(function (r) { U.toast("Версия " + r.version + " сохранена со статусом «Отправлено»"); }).catch(function () {});
     }).catch(function (e) { U.toast("Не отправлено: " + e); });
   }
@@ -242,11 +245,12 @@
   };
   P.useTemplate = function (t, hdr) {
     var saved = hdr ? { object: hdr.object, address: hdr.address || "" } : snapshot();
-    saved.services = JSON.parse(JSON.stringify(t.state.services || {}));
-    if (t.state.deadline) saved.deadline = t.state.deadline;
-    if (t.state.custom) saved.custom = t.state.custom;
+    var target = saved.sites ? saved.sites[saved.active] : saved;
+    target.services = JSON.parse(JSON.stringify(t.state.services || {}));
+    if (t.state.deadline) target.deadline = t.state.deadline;
+    if (t.state.custom) target.custom = t.state.custom;
     K().CATALOG.forEach(function (s) {
-      var x = saved.services[s.id];
+      var x = target.services[s.id];
       if (x && x.on && !x.price) { var sg = P.suggest(s, { fields: x.fields || {} }); if (sg) x.price = String(sg); }
     });
     T.closeModal();
@@ -279,7 +283,7 @@
       bindKp(v);
       var sc = $("tpSaveCur");
       if (sc) sc.onclick = function () {
-        var cur = snapshot(), on = Object.keys(cur.services).filter(function (k) { return cur.services[k].on; });
+        var copy = snapshot(), cur = copy.sites ? copy.sites[copy.active] : copy, on = Object.keys(cur.services).filter(function (k) { return cur.services[k].on; });
         if (!on.length) { U.toast("Сначала отметьте услуги в конструкторе"); return; }
         var name = prompt("Название шаблона:", ""); if (!name) return;
         var st = { services: {}, deadline: cur.deadline };
@@ -420,6 +424,7 @@
   var LAST = "mpb_kai_last";                                       // последнее КП помощника — чтобы после перезагрузки «пришли в ворде» работало
   function kpAnswer(text) {
     var kc = K(), notes = [];
+    if (kc.state.sites) return Promise.resolve({text:"Помощник работает с одним объектом. Для изменения этого КП используйте карточки объектов в конструкторе.",files:[]});
     if (!aiCurrent()) { try { var last = JSON.parse(localStorage.getItem(LAST) || "null"); if (last) kc.load(last); } catch (e) {} }
     return C.call("/ai/kp", { body: { text: text, catalog: aiCatalog(), current: aiCurrent() } }).then(function (r) {
       var d = r.data, s = kc.state;

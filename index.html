@@ -1697,6 +1697,26 @@ function hasProject(state) { return CATALOG.some(s => s.project && state.service
 
  
 function validate(state) {
+  if (state.sites) {
+    const errors = [], warnings = [];
+    state.sites.forEach((site, index) => {
+      const result = validate({ ...site, num: state.num, date: state.date });
+      for (const list of [errors, warnings]) {
+        for (const issue of list === errors ? result.errors : result.warnings) {
+          if (['num','date'].includes(issue.key)) {
+            if (!index) list.push(issue);
+          } else list.push({ key: issue.key === 'object' ? 'siteName' : issue.key, index,
+            msg: 'Объект ' + (index + 1) + '. ' + issue.msg.replace('объекта (заказчика)', 'объекта') });
+        }
+      }
+      if (!validDiscount(site.discount)) errors.push({index, key:'discount', msg:'Объект ' + (index+1) + '. Скидка должна быть от 0 до 100%.'});
+    });
+    if (!validDiscount(state.discount)) errors.push({key:'commonDiscount', msg:'Общая скидка должна быть от 0 до 100%.'});
+    const customer = validate({ ...newState(), object:state.object, noAddress:true });
+    for (const list of [errors,warnings]) for (const issue of list === errors ? customer.errors : customer.warnings)
+      if (issue.key === 'object') list.push({...issue, msg: issue.msg.replace('объекта (заказчика)', 'заказчика')});
+    return {errors, warnings, ok: !errors.length};
+  }
   const errors = [], warnings = [];
   const err = (key, msg) => errors.push({ key, msg });
   const warn = (key, msg) => warnings.push({ key, msg });
@@ -1814,7 +1834,83 @@ function valuesFor(svc, st, lenient) {
   });
   return v;
 }
+function restoreSites(st,saved) {
+  if (!Array.isArray(saved.sites) || !saved.sites.length) return st;
+  st.sites = saved.sites.map(raw=>{
+    const site = newState();
+    for (const key of ['object','address','noAddress','discount','status']) if(raw[key]!=null) site[key]=raw[key];
+    for (const {id} of CATALOG) {
+      const item=raw.services?.[id];
+      if (item) site.services[id]={on:!!item.on,price:String(item.price??''),monthly:!!item.monthly,
+        fields:{...site.services[id].fields,...structuredClone(item.fields||{})}};
+    }
+    if (raw.custom?.items?.length) site.custom=structuredClone(raw.custom);
+    if (raw.deadline) Object.assign(site.deadline,raw.deadline);
+    if (!site.deadline.dirty) site.deadline.on=hasProject(site);
+    return site;
+  });
+  st.layout=['compact','appendix'].includes(saved.layout)?saved.layout:'full';
+  st.active=Number.isInteger(saved.active)&&st.sites[saved.active]?saved.active:0;
+  st.discount=saved.discount??'';
+  return st;
+}
+function registryAmount(model) {
+  // Реестр хранит одно число. Ежемесячный платёж выделен в сохранённой модели.
+  return model.amounts[0] ?? model.amounts[1] ?? 0;
+}
+function validDiscount(value) {
+  return !value || (/^\d{1,3}$/.test(value) && Number(value) <= 100);
+}
+function siteItems(site) {
+  return CATALOG.map(s => site.services[s.id]).filter(x => x.on).concat(site.custom.on ? site.custom.items : []);
+}
+function siteAmounts(site, common) {
+  const discount = Number(site.discount === '' || site.discount == null ? common : site.discount) || 0;
+  const sums = [null,null];
+  for (const item of siteItems(site)) {
+    const i = item.monthly ? 1 : 0;
+    sums[i] = (sums[i] || 0) + (parseIntStrict(item.price) || 0);
+  }
+  return {discount, sums: sums.map(n => n == null ? null : Math.round(n * (100 - discount) / 100))};
+}
+function amountLines(sums) {
+  return sums.flatMap((n,i) => n == null ? [] : [fmtPrice(n) + (i ? '/мес.' : '')]);
+}
+// Общая разметка строк для предпросмотра, Word и PDF.
+function kpRowStyle(r,i) {
+  if (r.id === 'siteHeader' || (r.id === 'site' && r.compact))
+    return {span:r.id === 'siteHeader' ? 3 : 2, fill:'F0F4F6', color:'345D7C', accent:'829FB2'};
+  if (r.id === 'subtotal') return {span:2, fill:'F8F9FA', color:'345D7C'};
+  return {span:1, number:String(r.position || i+1)};
+}
+function multiModel(state, lenient) {
+  const base = buildModel({...newState(), num:state.num, date:state.date, object:state.object, noAddress:true}, lenient);
+  const totals = [null,null], summary = [], details = [];
+  state.sites.forEach((site, i) => {
+    const m = buildModel({...site, num:state.num, date:state.date}, lenient);
+    const items = siteItems(site), {sums,discount} = siteAmounts(site,state.discount);
+    sums.forEach((v,k) => { if (v !== null) totals[k] = (totals[k] || 0) + v; });
+    const label = 'Объект ' + (i+1) + ' / ' + m.object;
+    const lines = [state.layout === 'compact' ? label : m.object, m.address, site.deadline.on && m.note[1], discount && 'Скидка ' + discount + '%'].filter(Boolean);
+    const priceLines = amountLines(sums);
+    if (lenient && (!items.length || items.some(x => !parseIntStrict(x.price)))) priceLines.push(MARK);
+    if (state.layout === 'compact') lines.push(...m.rows.map((r,j) => r.lines.join(' ') + (items[j].monthly ? ' (оплата ежемесячно)' : '')));
+    summary.push({id:'site',compact:state.layout==='compact',lines,priceLines});
+    details.push({id:'siteHeader',lines:[label,m.address].filter(Boolean),priceLines:[]});
+    m.rows.forEach((r,j) => {
+      if (items[j].monthly) r.priceLines[0] += '/мес.';
+      details.push({...r, position:j+1});
+    });
+    details.push({id:'subtotal',lines:['Итого по объекту ' + (i+1) + (discount ? ' со скидкой ' + discount + '%' : '')],priceLines});
+  });
+  const split = state.layout === 'appendix';
+  if (split) details[0].pageBreak = true;
+  return {...base, intro:base.intro.replace('Вашего объекта','Ваших объектов'),
+    rows:state.layout === 'compact' ? summary : summary.concat(details),
+    total:amountLines(totals).join(' + '), amounts:totals};
+}
 function buildModel(state, lenient) {
+  if (state.sites) return multiModel(state,lenient);
   const rows = [];
   let sum = 0, missing = false;
   const addPrice = raw => { const p = parseIntStrict(raw); if (p === null) missing = true; else sum += p; return p; };
@@ -1918,7 +2014,7 @@ async function buildDocx(state, JSZipLib, outType) {
     '<pic:blipFill><a:blip r:embed="' + rid + '"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="' + cx + '" cy="' + cy + '"/></a:xfrm>' +
     '<a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>';
   const bd = (c, edges) => '<w:tcBorders>' + ['top', 'left', 'bottom', 'right'].map(e => edges.indexOf(e) >= 0 ? '<w:' + e + ' w:val="single" w:sz="6" w:space="0" w:color="' + c + '"/>' : '<w:' + e + ' w:val="nil"/>').join('') + '</w:tcBorders>';
-  const tc = (w, content, o = {}) => '<w:tc><w:tcPr><w:tcW w:w="' + w + '" w:type="dxa"/>' + (o.borders || '') + (o.fill ? '<w:shd w:val="clear" w:color="auto" w:fill="' + o.fill + '"/>' : '') +
+  const tc = (w, content, o = {}) => '<w:tc><w:tcPr><w:tcW w:w="' + w + '" w:type="dxa"/>' + (o.span > 1 ? '<w:gridSpan w:val="' + o.span + '"/>' : '') + (o.borders || '') + (o.fill ? '<w:shd w:val="clear" w:color="auto" w:fill="' + o.fill + '"/>' : '') +
     (o.valign ? '<w:vAlign w:val="' + o.valign + '"/>' : '') + '</w:tcPr>' + content + '</w:tc>';
   const tbl = (widths, rows, o = {}) => '<w:tbl><w:tblPr><w:tblW w:w="' + widths.reduce((a, b) => a + b, 0) + '" w:type="dxa"/>' + (o.jc ? '<w:jc w:val="' + o.jc + '"/>' : '') +
     '<w:tblBorders><w:top w:val="nil"/><w:left w:val="nil"/><w:bottom w:val="' + (o.rowLines ? 'single' : 'nil') + '" w:sz="4" w:color="E6EBF1"/><w:right w:val="nil"/><w:insideH w:val="' + (o.rowLines ? 'single' : 'nil') + '" w:sz="4" w:color="E6EBF1"/><w:insideV w:val="nil"/></w:tblBorders>' +
@@ -1936,10 +2032,25 @@ async function buildDocx(state, JSZipLib, outType) {
   const head = tc(wN, par(run('№', { b: 1, color: 'FFFFFF', sz: 21 }), { jc: 'center', after: 0 }), { fill: 'EE9264' }) +
     tc(wT, par(run('Наименование работ', { b: 1, color: 'FFFFFF', sz: 21 }), { after: 0 }), { fill: 'EE9264' }) +
     tc(wP, par(run('Стоимость', { b: 1, color: 'FFFFFF', sz: 21 }), { jc: 'right', after: 0 }), { fill: 'EE9264' });
-  const rows = model.rows.map((r, i) => tc(wN, par(run(String(i + 1), { color: '66717E' }), { jc: 'center', after: 0 })) +
-    tc(wT, r.lines.map((l, k) => par(run(l, { b: k === 0 ? 1 : 0 }), { after: 20 })).join('')) +
-    tc(wP, (r.priceLines.length ? r.priceLines : ['']).map(l => par(run(l, { b: 1 }), { jc: 'right', after: 20 })).join('')));
-  body.push(tbl([wN, wT, wP], [head].concat(rows), { rowLines: true }));
+  const rows = model.rows.map((r,i) => {
+    const {span,fill,color,number,accent} = kpRowStyle(r,i);
+    const keep = span === 3 || model.rows[i+1]?.id === 'subtotal';
+    const num = span === 1 ? tc(wN, par(run(number, {color:'66717E'}), {jc:'center',after:0,keep})) : '';
+    const name = tc(span===3 ? W : span===2 ? wN+wT : wT, r.lines.map((l,k) =>
+      par(run(l,{b:k===0, color:k && (accent || r.id==='site') ? '56697A' : color, sz:accent ? (k ? 20 : 25) : 22}),
+        {after:20,keep})).join(''),{span,fill,borders:accent ?
+        '<w:tcBorders><w:left w:val="single" w:sz="24" w:color="'+accent+'"/></w:tcBorders>' : ''});
+    const price = span===3 ? '' : tc(wP,(r.priceLines.length ? r.priceLines : ['']).map(l =>
+      par(run(l,{b:1}),{jc:'right',after:20,keep})).join(''),{fill});
+    return num+name+price;
+  });
+  const split = model.rows.findIndex(r => r.pageBreak);
+  body.push(tbl([wN, wT, wP], [head].concat(split < 0 ? rows : rows.slice(0,split)), { rowLines: true }));
+  if (split >= 0) {
+    body.push('<w:p><w:r><w:br w:type="page"/></w:r></w:p>', body[0].replace('wp:docPr id="1"', 'wp:docPr id="5"'),
+      par(run('Приложение к КП № ' + model.num, {b:1,sz:26}), {jc:'center', after:160}),
+      tbl([wN,wT,wP],[head].concat(rows.slice(split)),{rowLines:true}));
+  }
   body.push(par(run('Итого к оплате:  ' + (model.total || '—'), { b: 1, sz: 30, color: '1F5C99' }), { jc: 'right', before: 220, after: 40 }));
   body.push(par(run(KP_TXT.nds, { sz: 16, color: '66717E' }), { jc: 'right', after: 200, topLine: '6B7580' }));
   model.note.forEach(n => body.push(par(run(n, { sz: 20, color: '46515F' }), { after: 40 })));
@@ -2095,14 +2206,62 @@ async function renderKpPages(model, k) {
   header();
   const LH = v(16);
   model.rows.forEach((r, i) => {
-    ctx.font = F(12);
-    const ls = []; r.lines.forEach(t => pdfWrap(ctx, t, X2 - XN - 18).forEach(l => ls.push(l)));
-    const pr = r.priceLines.length ? r.priceLines : [''];
-    const h = Math.max(ls.length, pr.length) * LH + v(18);
-    if (y + h > PDF.BOTTOM - 40) { newPage(); header(); }
-    txt(String(i + 1), X0 + 15, y + v(21), F(12), GREY, 'center');
-    ls.forEach((l, j) => txt(l, XN + 6, y + v(21) + j * LH, F(12, j === 0 ? 'bold' : ''), '#1d2733'));
-    pr.forEach((l, j) => txt(l, X3 - 8, y + v(21) + j * LH, F(12, 'bold'), '#1d2733', 'right'));
+    if (r.pageBreak) {
+      newPage();
+      txt('Приложение к КП № ' + model.num, PDF.W/2, y + v(14), F(15,'bold'), DARK, 'center');
+      y += v(28); header();
+    }
+    const {span,fill,color,number,accent} = kpRowStyle(r,i);
+    const left = span===1 ? XN+6 : X0+13;
+    const ink = color ? '#'+color : '#1d2733';
+    const heading = accent || r.id==='site';
+    let titleLines=1;
+    const ls = r.lines.flatMap((t,j)=>{
+      ctx.font = F(heading ? (j ? 11 : accent ? 13 : 12) : 12, (heading || span>1) && !j ? 'bold' : '');
+      const wrapped = pdfWrap(ctx,t,(span===3 ? X3 : X2)-left-12);
+      if (heading && !j) titleLines=wrapped.length;
+      return wrapped;
+    });
+    ctx.font = F(12,'bold');
+    const pr = model.amounts ? r.priceLines.flatMap(l => pdfWrap(ctx,l,106)) : r.priceLines.length ? r.priceLines : [''];
+    const gap = accent && i && !r.pageBreak ? v(8) : 0;
+    const pad = heading || r.id==='subtotal' ? v(9) : v(18);
+    const h = Math.max(ls.length, pr.length) * LH + pad;
+    let reserve = 0;
+    if (r.id === 'siteHeader') {
+      // Если блок помещается на чистом листе, не отделяем от него итог.
+      for (let j=i+1; j<model.rows.length; j++) {
+        const next=model.rows[j];
+        ctx.font=F(12);
+        const lines=next.lines.flatMap(t=>pdfWrap(ctx,t,X2-XN-18));
+        ctx.font=F(12,'bold');
+        const prices=next.priceLines.flatMap(t=>pdfWrap(ctx,t,106));
+        reserve += Math.max(lines.length,prices.length)*LH+v(18);
+        if (next.id==='subtotal') break;
+      }
+      if (PDF.BANNER_H+v(24)+HH+h+reserve>PDF.BOTTOM-40) reserve=v(60);
+    }
+    if (y + gap + h + reserve > PDF.BOTTOM - 40 && !(r.pageBreak && y+h<=PDF.BOTTOM)) { newPage(); header(); }
+    else y+=gap;
+    if (model.amounts && y + h > PDF.BOTTOM) {
+      for (let j=0; j<Math.max(ls.length,pr.length); j++) {
+        if (y + v(28) > PDF.BOTTOM) { newPage(); header(); }
+        if (!j && number) txt(number, X0+15, y+v(21), F(12), GREY,'center');
+        txt(ls[j] || '',left,y+v(21),F(12,j ? '' : 'bold'),'#1d2733');
+        txt(pr[j] || '',X3-8,y+v(21),F(12,'bold'),'#1d2733','right');
+        y += LH;
+      }
+      y += v(18); hline(X0,X3,y,'#E6EBF1',0.8); return;
+    }
+    if (fill) { ctx.fillStyle='#'+fill; ctx.fillRect(X0,y,X3-X0,h); }
+    if (accent) { ctx.fillStyle='#'+accent; ctx.fillRect(X0,y,3,h); }
+    const baseline=y+v(12)+pad/2;
+    if (number) txt(number, X0+15, baseline, F(12), GREY, 'center');
+    ls.forEach((l,j)=>{
+      const secondary=heading && j>=titleLines;
+      txt(l,left,baseline+j*LH,F(secondary ? 11 : accent ? 13 : 12,j<titleLines ? 'bold' : ''),secondary ? '#56697A' : ink);
+    });
+    pr.forEach((l,j)=>txt(l,X3-8,baseline+j*LH,F(12,'bold'),'#1d2733','right'));
     y += h; hline(X0, X3, y, '#E6EBF1', 0.8);
   });
 
@@ -2173,11 +2332,15 @@ async function buildPdf(state) {
 }
 async function buildIssuedPdf(model) {
   let canvases = null;
-  for (const k of [1, 0.94, 0.88, 0.82]) {                    // сначала обычная вёрстка; не влезла в лист — плотнее (до −18 %)
-    canvases = await renderKpPages(model, k);
-    if (canvases.length === 1) break;
+  const minPages = model.rows.some(r => r.pageBreak) ? 2 : 1;
+  for (const k of [1, 0.94, 0.88, 0.82]) {
+    const candidate = await renderKpPages(model,k);
+    // В многостраничном КП уменьшаем шрифт только если сокращается число листов.
+    if (!canvases || candidate.length === minPages || (model.amounts && candidate.length < canvases.length)) {
+      canvases = candidate;
+    }
+    if (canvases.length === minPages || (model.amounts && canvases.length > 8)) break;
   }
-  if (canvases.length > 1) canvases = await renderKpPages(model, 1);   // длинное КП — обычным размером на нескольких листах
   const pages = canvases.map(cv => {
     const bin = atob(cv.toDataURL('image/jpeg', 0.92).split(',')[1]);
     const bytes = new Uint8Array(bin.length);
@@ -2189,7 +2352,7 @@ async function buildIssuedPdf(model) {
 function pdfFileName(state) { return docxFileName(state).replace(/\.docx$/, '.pdf'); }
 
 if (typeof module !== 'undefined') {
-  module.exports = { CATALOG, newState, validate, buildModel, buildDocx, fixQuotes, cleanText, parseIntStrict,
+  module.exports = { CATALOG, restoreSites, registryAmount, newState, validate, buildModel, buildDocx, fixQuotes, cleanText, parseIntStrict,
     fmtPrice, fmtDate, fillDocumentXml, docxFileName, hasProject, valuesFor, defaultFields, MARK, NBSP, INTRO_ADDR, INTRO_NOADDR, TOTAL_LABEL };
 }
 
@@ -2239,16 +2402,106 @@ function textField(label, key, get, set, opts) {
 }
 
  
+function currentSite() { return state.sites ? state.sites[state.active] : state; }
+function redraw() {
+  touched.clear();
+  Object.keys(errEls).forEach(k => delete errEls[k]);
+  leftEl.replaceChildren(buildHeaderCard(), buildServicesCard(), buildDeadlineCard());
+  syncDeadlineUi(); refresh();
+}
+function action(label,fn) {
+  return h('button',{type:'button',class:'link',onclick:fn},label);
+}
+function choice(label, options, value, change) {
+  const select = h('select',{class:'svc-pick',style:'max-width:100%;min-width:0','aria-label':label,onchange:e=>change(e.target.value)},
+    options.map(([key,text])=>h('option',{value:key},text)));
+  select.value=value;
+  return select;
+}
+function toggleSites() {
+  if (!state.sites) {
+    const first = structuredClone(state);
+    first.object = ''; first.num = first.date = '';
+    Object.assign(state,newState(),{num:state.num,date:state.date,object:state.object,
+      sites:[first],active:0,layout:'full',discount:'',noAddress:true});
+  } else {
+    if (!confirm('Оставить только выбранный объект и заказчика? Остальные объекты, скидки, статусы и периоды оплаты будут удалены.')) return;
+    const site = currentSite();
+    siteItems(site).forEach(item=>delete item.monthly);
+    const single = {...newState(),num:state.num,date:state.date,object:state.object || site.object,
+      address:site.address,noAddress:site.noAddress,services:site.services,custom:site.custom,deadline:site.deadline};
+    Object.keys(state).forEach(k=>delete state[k]);
+    Object.assign(state,single);
+  }
+  redraw();
+}
+function siteControls() {
+  const sites=state.sites, site=currentSite(), i=state.active;
+  const go = n => { state.active=n; redraw(); };
+  const append = copy => {
+    const s = copy ? structuredClone(site) : newState();
+    s.object=s.address=s.status=''; s.noAddress=false;
+    sites.push(s); go(sites.length-1);
+  };
+  const move = d => { sites.splice(i,1); sites.splice(i+d,0,site); go(i+d); };
+  const paste = h('textarea',{rows:4,placeholder:'Название и адрес из двух столбцов Excel или по одному адресу в строке',style:'width:100%'});
+  const discount = (target,key,label) => textField(label,key,()=>target.discount ?? '',v=>target.discount=v,{inputmode:'numeric',max:3,ph:target===state?'0':'Как в КП'});
+  return h('div',null,
+    h('h3',null,'Объекты'),
+    sites.map((s,n)=>h('div',{class:'row-inline'},h('button',{type:'button',class:n===i?'primary ready':'ghost',style:'width:100%;margin-bottom:4px;overflow-wrap:anywhere','data-site':n,onclick:()=>go(n)},'Объект '+(n+1)))),
+    h('div',{class:'actions'},action('+ Объект',()=>append(false)),action('Копировать объект',()=>append(true)),
+      i ? action('↑ Выше',()=>move(-1)):null,i<sites.length-1?action('↓ Ниже',()=>move(1)):null,
+      sites.length>1?action('Удалить объект',()=>{if(confirm('Удалить объект '+(i+1)+' и его услуги?')) {sites.splice(i,1);go(Math.min(i,sites.length-1));}}):null),
+    h('details',null,h('summary',null,'Вставить список из Excel'),paste,action('Добавить строки',()=>{
+      const rows=paste.value.split(/\r?\n/).filter(x=>x.trim());
+      if (!rows.length) return;
+      if (rows.some(x=>x.split('\t').length>2)) return alert('Выберите один или два столбца без заголовков.');
+      const start=sites.length;
+      for(const row of rows) {
+        const cells=row.split('\t').map(cleanText);
+        sites.push({...newState(),object:cells.length===2?cells[0]:'Объект № '+(sites.length+1),address:cells.at(-1)});
+      }
+      go(start);
+    })),
+    h('h3',null,'Объект '+(i+1)),
+    textField('Наименование объекта','siteName',()=>site.object,v=>site.object=v,{ph:'Складской комплекс'}),
+    addressBlock(),
+    h('div',{class:'row2'},discount(state,'commonDiscount','Общая скидка, %'),discount(site,'discount','Скидка объекта, %')),
+    h('div',{class:'hint'},'Скидка объекта заменяет общую. Итоги округляются до рубля. В сумму реестра входит разовая стоимость. Если есть только ежемесячные услуги, указывается платёж за месяц.'),
+    h('label',{class:'field'},h('span',{class:'lbl'},'Согласование объекта · только для менеджера'),
+      choice('Согласование',[['','На рассмотрении'],['yes','Согласовано'],['no','Отказ']],site.status||'',v=>{site.status=v;refresh();})),
+    h('label',{class:'field'},h('span',{class:'lbl'},'Вид КП'),
+      choice('Вид КП',[['full','Сводка и детализация'],['compact','Только сводка'],['appendix','Детализация в приложении']],state.layout,v=>{state.layout=v;refresh();})));
+}
+function billing(item,svc) {
+  const targets=state.sites.map((s,i)=>[String(i),(i+1)+'. '+(s.object||'Объект')]).filter(([k])=>+k!==state.active);
+  return h('div',{class:'row-inline'},
+    choice('Оплата',[['once','Разово'],['month','В месяц']],item.monthly?'month':'once',v=>{item.monthly=v==='month';refresh();}),
+    targets.length ? choice('Копировать услугу',[['','Копировать в…'],['all','Все остальные объекты'],...targets],'',v=>{
+      if(!v) return;
+      const dest=state.sites.filter((s,i)=>i!==state.active&&(v==='all'||i===+v));
+      if(svc && dest.some(s=>s.services[svc.id].on) && !confirm('Заменить эту услугу и её цену в выбранных объектах?')) {redraw();return;}
+      dest.forEach(s=>{
+        if(svc) s.services[svc.id]=structuredClone(item);
+        else if(s.custom.on) s.custom.items.push(structuredClone(item));
+        else s.custom={on:true,items:[structuredClone(item)]};
+        if(!s.deadline.dirty) s.deadline.on=hasProject(s);
+      });
+      redraw();
+    }):null);
+}
 function addressBlock() {
-  const field = textField('Адрес объекта', 'address', () => state.address, v => { state.address = v; },
+  const field = textField('Адрес объекта', 'address', () => currentSite().address, v => { currentSite().address = v; },
     { ph: 'г. Санкт-Петербург, ул. …, д. …', hint: 'Точка в конце ставится автоматически.' });
   const input = field.querySelector('input');
   const cb = h('input', { type: 'checkbox' });
+  cb.checked = input.disabled = currentSite().noAddress;
+  field.classList.toggle('disabled',cb.checked);
   cb.addEventListener('change', () => {
-    state.noAddress = cb.checked; input.disabled = cb.checked; field.classList.toggle('disabled', cb.checked); refresh();
+    currentSite().noAddress = cb.checked; input.disabled = cb.checked; field.classList.toggle('disabled', cb.checked); refresh();
   });
   return h('div', null, field,
-    h('label', { class: 'chk' }, cb, h('span', null, 'Адрес не указывать (вводная фраза закончится словами «…Вашего объекта.»)')));
+    h('label', { class: 'chk' }, cb, h('span', null, state.sites ? 'Адрес не указывать' : 'Адрес не указывать (вводная фраза закончится словами «…Вашего объекта.»)')));
 }
 function buildHeaderCard() {
   return h('section', { class: 'card' },
@@ -2257,14 +2510,15 @@ function buildHeaderCard() {
       textField('№ предложения', 'num', () => state.num, v => { state.num = v; },
         { inputmode: 'numeric', ph: 'подставится сам', hint: 'Подставляется автоматически: следующий после последнего КП в реестре и в версиях. Можно изменить вручную.' }),
       textField('Дата', 'date', () => state.date, v => { state.date = v; }, { type: 'date' })),
-    textField('Наименование объекта (заказчика)', 'object', () => state.object, v => { state.object = v; },
+    textField(state.sites ? 'Заказчик' : 'Наименование объекта (заказчика)', 'object', () => state.object, v => { state.object = v; },
       { ph: 'ООО «Название»', hint: 'Кавычки " " автоматически станут « ». Проверяется, что они парные.' }),
-    addressBlock());
+    action(state.sites ? 'Перейти к одному объекту' : 'Несколько объектов',toggleSites),
+    state.sites ? siteControls() : addressBlock());
 }
 
  
 function fieldControl(svc, f) {
-  const st = state.services[svc.id];
+  const st = currentSite().services[svc.id];
   const key = 'svc.' + svc.id + '.' + f.id;
   if (f.type === 'int' || f.type === 'text') {
     return textField(f.label, key, () => st.fields[f.id], v => { st.fields[f.id] = v; },
@@ -2304,7 +2558,7 @@ function fieldControl(svc, f) {
   return null;
 }
 function listControl(svc, f, key) {
-  const st = state.services[svc.id];
+  const st = currentSite().services[svc.id];
   const wrap = h('div', { class: 'field small' }, h('span', { class: 'lbl' }, f.label));
   const rows = h('div', { class: 'list' });
   const draw = () => {
@@ -2327,7 +2581,7 @@ function listControl(svc, f, key) {
   return wrap;
 }
 function serviceCard(svc) {
-  const st = state.services[svc.id];
+  const st = currentSite().services[svc.id];
   const body = h('div', { class: 'svc-body' });
   const cb = h('input', { type: 'checkbox' });
   cb.checked = st.on;
@@ -2341,19 +2595,20 @@ function serviceCard(svc) {
     h('button', { type: 'button', class: 'link', 'data-pricehint': svc.id, style: 'display:none', onclick: () => {
       const sg = window.MPBP ? MPBP.suggest(svc, st) : 0; if (!sg) return;
       st.price = String(sg); price.value = st.price; touch(priceKey); refresh(); } }),
+    state.sites ? billing(st,svc) : null,
     h('div', { class: 'rule' }, svc.rule));
   const card = h('div', { class: 'svc' + (st.on ? ' on' : ''), 'data-svc': svc.id },
     h('label', { class: 'svc-head' }, cb, h('span', { class: 'svc-title' }, svc.title), h('span', { class: 'svc-pr', 'data-pr': svc.id })), body);
   cb.addEventListener('change', () => {
     st.on = cb.checked; card.classList.toggle('on', st.on);
     if (st.on && !st.price && window.MPBP) { const sg = MPBP.suggest(svc, st); if (sg) { st.price = String(sg); price.value = st.price; } }
-    if (!state.deadline.dirty) state.deadline.on = hasProject(state);
+    if (!currentSite().deadline.dirty) currentSite().deadline.on = hasProject(currentSite());
     syncDeadlineUi(); refresh();
   });
   return card;
 }
 function customCard() {
-  const c = state.custom;
+  const c = currentSite().custom;
   const cb = h('input', { type: 'checkbox' });
   cb.checked = c.on;
   const rows = h('div', { class: 'list' });
@@ -2369,6 +2624,7 @@ function customCard() {
       const del = h('button', { type: 'button', class: 'icon', title: 'Убрать позицию',
         onclick: () => { if (c.items.length > 1) { c.items.splice(i, 1); draw(); refresh(); } } }, '✕');
       rows.append(h('div', { class: 'customrow' }, h('span', { class: 'num' }, (i + 1) + '.'), text, price, del, errBox(kt), errBox(kp)));
+      if (state.sites) rows.append(billing(it));
     });
   };
   draw();
@@ -2384,17 +2640,17 @@ function customCard() {
 let deadlineCb, deadlineDays, deadlineBox;
 function syncDeadlineUi() {
   if (!deadlineCb) return;
-  deadlineCb.checked = state.deadline.on;
-  deadlineBox.classList.toggle('on', state.deadline.on);
+  deadlineCb.checked = currentSite().deadline.on;
+  deadlineBox.classList.toggle('on', currentSite().deadline.on);
 }
 let pickSel;
 function syncPicker() {                                  // в списке остаются только услуги, которых ещё нет в КП
   if (!pickSel) return;
   const opts = ['<option value="">＋ Добавить в предложение…</option>'];
-  CATALOG.forEach(s => { if (!state.services[s.id].on) opts.push('<option value="' + s.id + '">' + html(s.title) + '</option>'); });
-  if (!state.custom.on) opts.push('<option value="custom">Своя позиция (если нужной формулировки нет)</option>');
+  CATALOG.forEach(s => { if (!currentSite().services[s.id].on) opts.push('<option value="' + s.id + '">' + html(s.title) + '</option>'); });
+  if (!currentSite().custom.on) opts.push('<option value="custom">Своя позиция (если нужной формулировки нет)</option>');
   pickSel.innerHTML = opts.join('');
-  const n = CATALOG.filter(s => state.services[s.id].on).length + (state.custom.on ? 1 : 0);
+  const n = CATALOG.filter(s => currentSite().services[s.id].on).length + (currentSite().custom.on ? 1 : 0);
   const cnt = document.querySelector('[data-svccount]'); if (cnt) cnt.textContent = n ? 'В предложении: ' + n : 'Пока ничего не добавлено';
 }
 function buildServicesCard() {
@@ -2418,9 +2674,9 @@ function buildServicesCard() {
 }
 function buildDeadlineCard() {
   deadlineCb = h('input', { type: 'checkbox' });
-  deadlineCb.addEventListener('change', () => { state.deadline.on = deadlineCb.checked; state.deadline.dirty = true; syncDeadlineUi(); refresh(); });
-  deadlineDays = h('input', { type: 'text', inputmode: 'numeric', value: state.deadline.days, maxlength: 3 });
-  deadlineDays.addEventListener('input', () => { state.deadline.days = deadlineDays.value; touch('deadline'); refresh(); });
+  deadlineCb.addEventListener('change', () => { currentSite().deadline.on = deadlineCb.checked; currentSite().deadline.dirty = true; syncDeadlineUi(); refresh(); });
+  deadlineDays = h('input', { type: 'text', inputmode: 'numeric', value: currentSite().deadline.days, maxlength: 3 });
+  deadlineDays.addEventListener('input', () => { currentSite().deadline.days = deadlineDays.value; touch('deadline'); refresh(); });
   deadlineBox = h('div', { class: 'deadline' },
     h('div', { class: 'row-inline' }, 'Срок выполнения работ до ', deadlineDays, ' рабочих дней'),
     errBox('deadline'), h('div', { class: 'warn-inline', 'data-warn': 'deadline' }));
@@ -2428,7 +2684,13 @@ function buildDeadlineCard() {
     h('h2', null, h('span', { class: 'step' }, '3'), 'Срок выполнения'),
     h('label', { class: 'chk' }, deadlineCb, h('span', null, 'Указать в КП срок выполнения работ')),
     h('p', { class: 'sub' }, 'Галочка ставится сама, когда выбраны проектные работы (расчёты, проектная документация, документация и декларация ПБ). Можно изменить вручную.'),
-    deadlineBox);
+    deadlineBox,
+    state.sites?.length > 1 ? action('Применить срок ко всем объектам',()=>{
+      if (!confirm('Заменить настройки срока во всех объектах?')) return;
+      const deadline={...currentSite().deadline,dirty:true};
+      state.sites.forEach(site=>site.deadline={...deadline});
+      redraw();
+    }) : null);
 }
 
  
@@ -2437,16 +2699,20 @@ function markHtml(s) { return html(s).split(MARK).join('<span class="miss">не 
 
 let summaryEl, previewEl, dlBtn, pdfBtn, regBtn, leftEl;
 function refresh() {
+  if (!currentSite().deadline.dirty && currentSite().deadline.on !== hasProject(currentSite())) { currentSite().deadline.on = hasProject(currentSite()); syncDeadlineUi(); }
+  
   const res = validate(state);
-  
-  if (!state.deadline.dirty && state.deadline.on !== hasProject(state)) { state.deadline.on = hasProject(state); syncDeadlineUi(); }
-  
+  if(state.sites) document.querySelectorAll('#kpc-app [data-site]').forEach(btn=>{
+    const i=+btn.dataset.site, site=state.sites[i];
+    btn.textContent=[(i+1)+'. '+(site.object||'Объект'),...amountLines(siteAmounts(site,state.discount).sums),
+      site.status==='yes'?'Согласовано':site.status==='no'?'Отказ':'',res.errors.some(e=>e.index===i)?'⚠':''].filter(Boolean).join(' · ');
+  });
   Object.keys(errEls).forEach(k => { errEls[k].textContent = ''; });
   res.errors.forEach(e => {
-    if (errEls[e.key] && (showAll || touched.has(e.key)) && !errEls[e.key].textContent) errEls[e.key].textContent = e.msg;
+    if ((e.index == null || e.index === state.active) && errEls[e.key] && (showAll || touched.has(e.key)) && !errEls[e.key].textContent) errEls[e.key].textContent = e.msg;
   });
   document.querySelectorAll('[data-warn]').forEach(el => {
-    const w = res.warnings.find(x => x.key === el.dataset.warn);
+    const w = res.warnings.find(x => (x.index == null || x.index === state.active) && x.key === el.dataset.warn);
     el.textContent = w ? '⚠ ' + w.msg : '';
   });
   
@@ -2461,11 +2727,11 @@ function refresh() {
   dlBtn.classList.toggle('ready', res.ok); pdfBtn.classList.toggle('ready', res.ok);
   syncPicker();
   document.querySelectorAll('[data-pr]').forEach(el => {                        // цена услуги справа в карточке
-    const sv = state.services[el.dataset.pr], p = sv && parseIntStrict(sv.price);
+    const sv = currentSite().services[el.dataset.pr], p = sv && parseIntStrict(sv.price);
     el.textContent = sv && sv.on && p ? fmtPrice(p) : '';
   });
   document.querySelectorAll('[data-pricehint]').forEach(b => {                      // подсказка из прайса (kpv.js)
-    const svc = CATALOG.find(s => s.id === b.dataset.pricehint), sv = state.services[svc.id];
+    const svc = CATALOG.find(s => s.id === b.dataset.pricehint), sv = currentSite().services[svc.id];
     const sg = window.MPBP ? MPBP.suggest(svc, sv) : 0;
     b.style.display = sg && parseIntStrict(sv.price) !== sg && sv.on ? '' : 'none';
     b.textContent = sg ? 'По прайсу: ' + fmtPrice(sg) + (MPBP.note(svc.id) ? ' (' + MPBP.note(svc.id) + ')' : '') + ' — подставить' : '';
@@ -2483,8 +2749,16 @@ function renderPreview() {
   if (!kpPrevImgs) loadPrevImgs().then(renderPreview, () => {});
   const I = kpPrevImgs || {};
   const m = buildModel(state, true);
-  const rows = m.rows.map((r, i) => '<tr><td class="n">' + (i + 1) + '</td><td>' + r.lines.map((l, k) => '<div' + (k === 0 ? ' class="b"' : '') + '>' + markHtml(l) + '</div>').join('') + '</td><td class="r">' +
-    r.priceLines.map(l => '<div>' + markHtml(l) + '</div>').join('') + '</td></tr>').join('');
+  const rows = m.rows.map((r,i)=>{
+    const {span,fill,color,number,accent}=kpRowStyle(r,i);
+    const style=fill ? ' style="background:#'+fill+';color:#'+color+';print-color-adjust:exact;'+
+      (accent ? 'border-left:3px solid #'+accent+';padding-left:12px' : '')+'"' : '';
+    const priceStyle=fill ? ' style="background:#'+fill+';print-color-adjust:exact"' : '';
+    const start=r.pageBreak ? '<tr><th colspan="3">Приложение к КП № '+markHtml(m.num)+'</th></tr>' : '';
+    const name=r.lines.map((l,k)=>'<div'+(!k?' class="b"':accent || r.id==='site' ? ' style="font-size:.92em;color:#56697A"' : '')+'>'+markHtml(l)+'</div>').join('');
+    const price=span===3 ? '' : '<td class="r"'+priceStyle+'>'+r.priceLines.map(l=>'<div>'+markHtml(l)+'</div>').join('')+'</td>';
+    return start+'<tr>'+(number?'<td class="n">'+number+'</td>':'')+'<td colspan="'+span+'"'+style+'>'+name+'</td>'+price+'</tr>';
+  }).join('');
   const empty = '<tr><td colspan="3" class="emptyrow">Услуги не выбраны — отметьте их слева</td></tr>';
   const card = (img, c) => '<div class="kp2-card">' + (img ? '<img src="' + img + '" alt="QR">' : '<i></i>') + '<div><b>' + html(c.title) + '</b><span>' + html(c.text) + '</span>' + (c.num ? '<em>' + html(c.num) + '</em>' : '') + '</div></div>';
   previewEl.innerHTML =
@@ -2504,30 +2778,33 @@ function renderPreview() {
   showAll = true;
   const res = refresh();
   if (!res.ok) {
-    const first = document.querySelector('.err:not(:empty)');
+    const issue = res.errors[0];
+    if (issue.index != null && issue.index !== state.active) { state.active=issue.index; redraw(); }
+    const first = document.querySelector('#kpc-app .err:not(:empty)');
     if (first) first.scrollIntoView({ behavior: 'smooth', block: 'center' });
     return;
   }
   dlBtn.disabled = pdfBtn.disabled = true;
   try {
-    const pdf = kind === 'pdf';
-    const blob = pdf ? await buildPdf(state) : await buildDocx(state, await loadJSZip(), 'blob');
+    const pdf = kind === 'pdf', issued = structuredClone(state);
+    const blob = pdf ? await buildPdf(issued) : await buildDocx(issued, await loadJSZip(), 'blob');
     const url = URL.createObjectURL(blob);
-    const a = h('a', { href: url, download: pdf ? pdfFileName(state) : docxFileName(state) });
+    const a = h('a', { href: url, download: pdf ? pdfFileName(issued) : docxFileName(issued) });
     document.body.append(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 5000);
-    registerDownloaded();
+    registerDownloaded(false, issued);
   } catch (e) {
     alert('Не удалось собрать файл: ' + e.message);
   } finally { dlBtn.disabled = pdfBtn.disabled = false; }
 }
 // КП внесено в реестр КП: заявка получает статус «КП отправлено» (повтор с тем же номером не дублирует).
 // Вызывается автоматически после скачивания PDF/Word и кнопкой «Сохранить в реестр».
-function registerDownloaded(explicit) {
+function registerDownloaded(explicit, issued) {
+  const state = issued || window.__kpc.state;
   const toast = (m) => { try { MPBT.util.toast(m); } catch (e) { if (explicit) alert(m); } };
   if (!window.MPBK || !MPBK.registerKp) { if (explicit) alert('Модуль реестра не загружен — обновите страницу'); return Promise.resolve(false); }
   if (!state.object || !state.num) { if (explicit) alert('Чтобы внести КП в реестр, укажите номер и наименование объекта (заказчика).'); return Promise.resolve(false); }
-  const info = { model: buildModel(state, false), name: state.object, address: state.address || '', total: window.__kpc.total(), num: state.num, phone: '', owner: (window.MPBC && MPBC.me && MPBC.me.name) || '', source: 'конструктора КП' };
+  const info = { model: buildModel(state, false), name: state.object, address: window.__kpc.address(state), total: window.__kpc.total(state), num: state.num, phone: '', owner: (window.MPBC && MPBC.me && MPBC.me.name) || '', source: 'конструктора КП' };
   return MPBK.registerKp(info).then(r => {
     toast(r.created ? 'КП № ' + state.num + ' внесено в реестр: создана заявка' : 'КП № ' + state.num + ' в реестре: заявка обновлена');
     if (regBtn) regBtn.textContent = 'В реестре ✓ (обновить)';
@@ -2538,7 +2815,9 @@ async function saveToRegistry() {
   showAll = true;
   const res = refresh();
   if (!res.ok) {
-    const first = document.querySelector('.err:not(:empty)');
+    const issue = res.errors[0];
+    if (issue.index != null && issue.index !== state.active) { state.active=issue.index; redraw(); }
+    const first = document.querySelector('#kpc-app .err:not(:empty)');
     if (first) first.scrollIntoView({ behavior: 'smooth', block: 'center' });
     return;
   }
@@ -2673,19 +2952,20 @@ function init() {                                    // экран констр�
         if (sv) st.services[s.id] = { on: !!sv.on, price: sv.price || '', fields: Object.assign(defaultFields(s), sv.fields || {}) };
       });
       if (saved.deadline) Object.assign(st.deadline, saved.deadline); else st.deadline.on = hasProject(st);
-      if (saved.custom && saved.custom.on && saved.custom.items && saved.custom.items.length) st.custom = JSON.parse(JSON.stringify(saved.custom));
-      return st;
+      if (saved.custom && saved.custom.items && saved.custom.items.length) st.custom = JSON.parse(JSON.stringify(saved.custom));
+      return restoreSites(st,saved);
     },
+    address(state=this.state) { return state.sites ? state.sites.map(s=>[s.object,!s.noAddress && s.address].filter(Boolean).join(', ')).join(' · ') : state.address || ''; },
     pdfModel: buildIssuedPdf,
     modelFor(saved) { return buildModel(this.fromSaved(saved), false); },
     checkSaved(saved) { return validate(this.fromSaved(saved)); },
     model() { return buildModel(state, false); },    // модель текущего КП в конструкторе (для «Отправить в чат»)
     textFor(saved) {                                 // текст сообщения для чата
       const m = buildModel(this.fromSaved(saved), false), nb = / /g;
-      const lines = ['Коммерческое предложение № ' + m.num + ' от ' + m.date, 'Объект: ' + m.object];
+      const lines = ['Коммерческое предложение № ' + m.num + ' от ' + m.date, (m.amounts ? 'Заказчик: ' : 'Объект: ') + m.object];
       if (m.address) lines.push(m.address);
       lines.push('');
-      m.rows.forEach((r, i) => lines.push((i + 1) + '. ' + r.lines.join(' ') + ' — ' + r.priceLines.join(' / ')));
+      m.rows.forEach((r, i) => lines.push((i + 1) + '. ' + r.lines.join(' ') + (r.priceLines.length ? ' — ' + r.priceLines.join(' / ') : '')));
       lines.push('', 'Итого: ' + m.total + ' (НДС не облагается, АУСН)', '');
       m.note.forEach(n => lines.push(n));
       return lines.join('\n').replace(nb, ' ');
@@ -2707,7 +2987,8 @@ function init() {                                    // экран констр�
       const st = this.fromSaved(saved);
       return { blob: await buildDocx(st, await loadJSZip(), 'blob'), name: docxFileName(st) };
     },
-    total() {
+    total(state=this.state) {
+      if (state.sites) return registryAmount(buildModel(state,false));
       let s = 0;
       CATALOG.forEach(v => { const x = state.services[v.id]; if (x.on) s += parseIntStrict(x.price) || 0; });
       if (state.custom.on) state.custom.items.forEach(it => { s += parseIntStrict(it.price) || 0; });
@@ -2715,17 +2996,11 @@ function init() {                                    // экран констр�
     },
     load(saved) {                                    // открыть сохранённое состояние в конструкторе
       init();
-      const fresh = newState(todayIso());
-      Object.assign(state, fresh, { num: saved.num || '', date: saved.date || fresh.date, object: saved.object || '', address: saved.address || '', noAddress: !!saved.noAddress,
-        deadline: Object.assign(fresh.deadline, saved.deadline || {}), custom: saved.custom && saved.custom.items && saved.custom.items.length ? saved.custom : fresh.custom });
-      CATALOG.forEach(s => {
-        const sv = saved.services && saved.services[s.id];
-        state.services[s.id] = sv ? { on: !!sv.on, price: sv.price || '', fields: Object.assign(defaultFields(s), sv.fields || {}) } : fresh.services[s.id];
-      });
-      touched.clear(); showAll = false;
-      Object.keys(errEls).forEach(k => delete errEls[k]);
-      leftEl.replaceChildren(buildHeaderCard(), buildServicesCard(), buildDeadlineCard());
-      syncDeadlineUi(); refresh();
+      const next = this.fromSaved(structuredClone(saved));
+      Object.keys(state).forEach(k=>delete state[k]);
+      Object.assign(state,next);
+      touched.clear(); showAll=false;
+      redraw();
     }
   };
 window.__kpcInit = init;
@@ -2844,7 +3119,7 @@ document.addEventListener('DOMContentLoaded', () => { if (sectionForHash(locatio
 <script src="clients.js?v=20261204c"></script>
 <script src="pay.js?v=20261204month"></script>
 <script src="ai.js?v=20261204a"></script>
-<script src="kpv.js?v=20261204a"></script>
+<script src="kpv.js?v=20261219multi"></script>
 
 <script>
 (function(){
