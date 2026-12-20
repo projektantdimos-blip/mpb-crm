@@ -753,6 +753,18 @@ function renderDetail(task, isNew){
     +   '</div>'
     + '</div></div>';
 
+  if(!isNew){
+    const deliveries=document.createElement('section');
+    deliveries.className="card";deliveries.id="taskDeliveries";
+    app.querySelector(".stepper").after(deliveries);
+    deliveries.hidden=true;
+    DealDesk.available().then(ok=>{
+      if(!deliveries.isConnected)return;
+      if(!ok)return deliveries.remove();
+      deliveries.hidden=false;
+      DealDesk.supplies(deliveries,t);
+    });
+  }
   /* вид работы или этап изменились: пересобираем набор этапов, шаги, ответственного и подсказку по сроку */
   function refreshStages(workTypeChanged){
     var wt = document.getElementById("f_workType").value, sel = document.getElementById("f_stage"), cur = sel.value;
@@ -971,12 +983,26 @@ function renderSupplies(active){
     host.textContent = active ? "Для просмотра поставок войдите в СРМ." : "";
     return;
   }
+  if(!host.querySelector("#sharedDeliveries")){
+    host.innerHTML='<header class="top"><div><h1>Поставки оборудования</h1><p>По задачам и входящим счетам</p></div></header><div class="wrap"><div id="sharedDeliveries"></div><details id="manualSupply"><summary>Ручной реестр монтажей</summary></details></div>';
+  }
+  const manual=host.querySelector("#manualSupply");
+  manual.open=true;
+  manual.querySelector("summary").hidden=true;
+  manual.parentElement.previousElementSibling.hidden=true;
+  DealDesk.available().then(ok=>{
+    if(!ok||!manual.isConnected)return;
+    manual.parentElement.previousElementSibling.hidden=false;
+    manual.querySelector("summary").hidden=false;
+    manual.open=false;
+    DealDesk.supplies(host.querySelector("#sharedDeliveries"));
+  });
   if (host.querySelector("iframe")) return;
   var frame = document.createElement("iframe");
   frame.src = "supply-preview.html?shared=1&v=20261204s";
   frame.title = "Реестр поставок оборудования";
   frame.style.cssText = "width:100%;height:calc(100dvh - 60px);border:0";
-  host.replaceChildren(frame);
+  host.querySelector("#manualSupply").append(frame);
 }
 function globalRouter(){
   if (location.hash.startsWith("#/price")) { location.replace("#/kpc"); return; }
@@ -1043,6 +1069,9 @@ globalRouter();
 #kpreg-app .kp-flow button{margin:4px 4px 0 0}
 #kpreg-app .kp-flow [role=status]{color:var(--blue)}
 </style>
+<link rel="stylesheet" href="deal-desk.css?v=20261220">
+<script src="deal-desk.js?v=20261220"></script>
+<script src="deal-board.js?v=20261220"></script>
 <script src="pipeline.js?v=20261204hints"></script>
 <script>
 (function(){
@@ -1098,11 +1127,15 @@ function router(){
     return;
   }
   if (h === "#/kpreg/new") return renderDetail(null, true);
+  listFilter.scope="active";
   renderListLoading();
   callServer("api_kpregList").then(function(leads){ cache.leads = leads; renderList(); }).catch(showKpregError);
 }
 window.__subRouters = window.__subRouters || {};
 window.__subRouters.kpreg = router;
+window.addEventListener("DOMContentLoaded", function(){
+  if(sectionForHash(location.hash)==="kpreg" && !isEngineer() && !document.getElementById("kpreg-app").childElementCount)router();
+});
 
 var leadSavedFlash = false;                                 // показать «Сохранено» после перехода к только что созданной заявке
 function flashLeadSaved(){
@@ -1118,7 +1151,7 @@ function showKpregError(msg){
 
 function header(showBack){
   return '<header class="top" style="position:static">'
-    + '<div class="brand"><div><h1>Реестр КП МПБ</h1><p>Воронка предложений · приоритет обзвона по давности контакта</p></div></div>'
+    + '<div class="brand"><div><h1>Реестр КП МПБ</h1><p>Этапы продаж и следующие действия</p></div></div>'
     + (showBack ? '<button class="backlink" onclick="location.hash=\'#/kpreg/\'; window.__subRouters.kpreg();">← К реестру</button>' : '<button class="refresh" onclick="window.__subRouters.kpreg()">⟳ Обновить</button>')
     + '</header>';
 }
@@ -1136,6 +1169,13 @@ function renderList(selectedRow){
   var app = document.getElementById("kpreg-app");
   var withCalc = cache.leads.map(function(l){ return { l:l, c:computeLead(l) }; });
 
+  if(!selectedRow && listFilter.scope==="active"){
+    app.innerHTML=header(false)+'<div class="wrap2"><div class="toolbar"><button class="tab active">Канбан</button><button class="tab" id="dealArchive">Архив</button><button class="primary" id="newDeal">+ Новая заявка</button></div><div id="dealBoard"></div></div>';
+    document.getElementById("dealArchive").onclick=()=>{listFilter.scope="archive";listFilter.funnel="Все";renderList()};
+    document.getElementById("newDeal").onclick=()=>location.hash="#/kpreg/new";
+    DealBoard.draw(document.getElementById("dealBoard"),withCalc.filter(x=>!x.c.archived),row=>location.hash="#/kpreg/lead/"+row,(row,patch)=>callServer("api_kpregSave",row,patch));
+    return;
+  }
   var activeAll = withCalc.filter(function(x){ return !x.c.archived; });
   var archivedAll = withCalc.filter(function(x){ return x.c.archived; });
   var overdueCount = activeAll.filter(function(x){ return x.c.overdue; }).length;
@@ -1161,14 +1201,14 @@ function renderList(selectedRow){
   var bodyHtml = selected ? '<div class="kp-work"><aside class="card kp-queue">'+queue+'</aside><section id="kp-work-detail"></section></div>' : '<div class="card">В этой группе нет заявок</div>';
   app.innerHTML = header(false)
     + '<div class="wrap2">'
-    + '<div class="kpis">'
+    + '<div class="kpis" hidden style="display:none">'
     + kpiHtml("hero","wallet",money(activeSum),"Сумма КП в работе")
     + kpiHtml("","briefcase",activeAll.length,"Активных заявок","c-blue")
     + kpiHtml("","phone",overdueCount,"Нет контакта "+OVERDUE_DAYS+"+ дн.","c-bad")
     + kpiHtml("","trophy",archivedAll.filter(function(x){ return x.l.status==="Выиграно"; }).length,"Выиграно","c-ok")
     + '</div>'
     + '<div class="toolbar"><div class="tabs">' + scopeTabs + '</div></div>'
-    + '<div class="toolbar"><div class="tabs">' + funnelTabs + '</div><button class="primary" id="kpNewBtn">+ Новая заявка</button></div>'
+    + '<div class="toolbar"><button class="tab" id="backToBoard">← Канбан</button><div class="tabs">' + funnelTabs + '</div><button class="primary" id="kpNewBtn">+ Новая заявка</button></div>'
     + bodyHtml
     + '</div>';
 
@@ -1178,12 +1218,18 @@ function renderList(selectedRow){
   document.querySelectorAll("#kpreg-app .tab[data-funnel]").forEach(function(el){
     el.onclick = function(){ listFilter.funnel = el.dataset.funnel; renderList(); };
   });
+  document.getElementById("backToBoard").onclick=function(){
+    listFilter.scope="active";
+    if(location.hash==="#/kpreg/")renderList();
+    else location.hash="#/kpreg/";
+  };
   document.getElementById("kpNewBtn").onclick = function(){ location.hash = "#/kpreg/new"; };
   if (selected) {
     renderDetail(selected.l, false, document.getElementById("kp-work-detail"));
     app.querySelectorAll("[data-pick]").forEach(function(b){
       b.onclick = function(){
         var offset = b.closest(".kp-queue").scrollTop;
+        history.replaceState(history.state,"","#/kpreg/lead/"+b.dataset.pick);
         renderList(+b.dataset.pick);
         app.querySelector(".kp-queue").scrollTop = offset;
         var detail = app.querySelector("#kp-work-detail");
@@ -1235,7 +1281,7 @@ function renderDetail(lead, isNew, panel){
     + '<div class="row3">'
     + '<label class="field"><span class="lbl">Дата заявки</span><input type="date" id="k_date" value="' + esc(l.date) + '"></label>'
     + '<label class="field"><span class="lbl">Заказчик</span><input type="text" id="k_customer" value="' + esc(l.customer) + '"></label>'
-    + '<label class="field"><span class="lbl">Воронка</span><select id="k_funnel">' + (l.funnel && FUNNEL_SOURCES.indexOf(l.funnel) < 0 ? [l.funnel] : []).concat(FUNNEL_SOURCES).map(function(f){ return '<option value="'+esc(f)+'" '+(f===l.funnel?'selected':'')+'>'+esc(f)+'</option>'; }).join("") + '</select></label>'
+    + '<label class="field"><span class="lbl">Источник заявки</span><select id="k_funnel">' + (l.funnel && FUNNEL_SOURCES.indexOf(l.funnel) < 0 ? [l.funnel] : []).concat(FUNNEL_SOURCES).map(function(f){ return '<option value="'+esc(f)+'" '+(f===l.funnel?'selected':'')+'>'+esc(f)+'</option>'; }).join("") + '</select></label>'
     + '</div>'
     + '<div class="row2">'
     + '<label class="field"><span class="lbl">Контактное лицо</span><input type="text" id="k_contact" value="' + esc(l.contact) + '"></label>'
@@ -1308,7 +1354,13 @@ function renderDetail(lead, isNew, panel){
     });
   }
   if (!isNew) showIssuedQuote(app, l);
+  if (!STATUS_ARCHIVAL[l.status]) DealBoard.quick(app,l);
   if (panel) {
+    if(l.threadId){
+      const chatLink=document.createElement("a");
+      chatLink.className="dd-link";chatLink.textContent="Открыть переписку →";chatLink.href="#/chat?t="+encodeURIComponent(l.threadId);
+      app.querySelector(".kp-passport").append(chatLink);
+    }
     var right = app.querySelector(".kp-actions-col");
     right.prepend(app.querySelector(".kp-issued"));
     var pipeline=document.createElement("section");
@@ -1373,6 +1425,8 @@ function renderDetail(lead, isNew, panel){
 
   document.getElementById("kpSaveBtn").onclick = function(){
     var data = readForm();
+    if(data.status==="Отказ" && !STATUS_ARCHIVAL[l.status] && !/Отказ · .+/.test(data.comment||""))return alert("Выберите причину отказа в блоке следующего действия");
+    if(!isNew && !STATUS_ARCHIVAL[data.status] && (!data.nextAction||!data.nextActionDate))return alert("Заполните следующий шаг и срок");
     setBusy(true, "Сохраняю…");
     var p = isNew ? callServer("api_kpregCreate", data) : callServer("api_kpregSave", l.row, data);
     p.then(function(res){                                    // остаёмся в заявке: новая — открывается, изменённая — перечитывается
@@ -3023,7 +3077,7 @@ document.addEventListener('DOMContentLoaded', () => { if (sectionForHash(locatio
 #apiModal button{padding:9px 16px;border-radius:8px;font:inherit;cursor:pointer;border:1px solid #b9c4d0;background:var(--card);color:var(--ink)}
 #apiModal button.ok{background:var(--blue);border-color:var(--blue);color:#fff;font-weight:600}
 </style>
-<script src="chat.js?v=20261204reply"></script>
+<script src="chat.js?v=20261220orders"></script>
 <button id="apiGear" title="Настройки подключения" aria-label="Настройки">⚙</button>
 <div id="apiModal"><div class="box">
   <h2>Подключение к таблице</h2>
@@ -3116,7 +3170,7 @@ document.addEventListener('DOMContentLoaded', () => { if (sectionForHash(locatio
 <script src="team.js?v=20261130a"></script>
 <script src="auto.js?v=20261130a"></script>
 <script src="stages.js?v=20261204work"></script>
-<script src="clients.js?v=20261204c"></script>
+<script src="clients.js?v=20261220orders"></script>
 <script src="pay.js?v=20261204month"></script>
 <script src="ai.js?v=20261204a"></script>
 <script src="kpv.js?v=20261219multi"></script>

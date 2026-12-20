@@ -508,6 +508,7 @@
       if (lead) {
         var data = {}; LEAD_KEYS.forEach(function (k) { if (lead[k] !== undefined) data[k] = lead[k]; });
         if (later.indexOf(data.status) < 0) data.status = "КП отправлено";      // уже в работе дальше — статус не откатываем
+        if (info.threadId) data.threadId=info.threadId;
         if (info.model) data.issuedQuote = JSON.stringify(info.model);
         if (!data.phoneEmail && info.phone) data.phoneEmail = info.phone;
         if (info.model || +info.total > 0) data.amount = info.total;
@@ -516,6 +517,7 @@
         return callServer("api_kpregSave", lead.row, data).then(function () { S.at = 0; return { created: false, row: lead.row }; });
       }
       var n = { date: today, customer: info.name, funnel: "Переписка", contact: "", phoneEmail: info.phone || "", object: info.address || "", essence: "КП № " + num, amount: info.total, status: "КП отправлено", owner: info.owner || "", lastContact: today, comment: "Создано при формировании КП из " + src };
+      if (info.threadId) n.threadId=info.threadId;
       if (info.model) n.issuedQuote = JSON.stringify(info.model);
       if (c && c.leads.length) {
         var prior = c.leads.find(function(l){ return l.contact || l.phoneEmail; });

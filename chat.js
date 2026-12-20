@@ -521,15 +521,15 @@
       if (mail && m.direction === "out" && m.reply_to && byId[m.reply_to]) {
         var q = byId[m.reply_to];
         return '<div class="cm out"><div class="rq"><b>↩ ' + esc(q.subject || "Письмо") + "</b><span>" + esc(splitMail(q.text).main.slice(0, 140)) + "</span></div>" +
-          esc(m.text) + filesHtml(m.files) + '<div class="mt">' + fmtFull(m.ts) + ' <span class="sent" title="Отправлено">' + IC.sent + "</span>" + delBtn(m) + "</div></div>";
+          esc(m.text) + filesHtml(m.files,m.direction==="in") + '<div class="mt">' + fmtFull(m.ts) + ' <span class="sent" title="Отправлено">' + IC.sent + "</span>" + delBtn(m) + "</div></div>";
       }
       if (flip && m.direction === "in") {
         // «перевёрнутое» письмо: подпись/ссылки сверху, затем текст, тема внизу
-        return '<div class="cm in">' + esc(flipBlocks(m.text)) + filesHtml(m.files) + subj +
+        return '<div class="cm in">' + esc(flipBlocks(m.text)) + filesHtml(m.files,m.direction==="in") + subj +
           '<div class="mt">' + fmtFull(m.ts) + delBtn(m) + "</div></div>";
       }
       return '<div class="cm ' + (m.direction === "out" ? "out" : "in") + '">' +
-        subj + esc(m.text) + filesHtml(m.files) +
+        subj + esc(m.text) + filesHtml(m.files,m.direction==="in") +
         '<div class="mt">' + fmtFull(m.ts) + (m.direction === "out" ? ' <span class="sent" title="Отправлено">' + IC.sent + "</span>" : "") + delBtn(m) + "</div></div>";
     }).join("") + (st.pending[t.id] || []).filter(function (p) {
       return !(p.state === "sending" && st.msgs.some(function (m) { return m.direction === "out" && m.text === p.text && m.ts >= p.t0 - 5; }));
@@ -542,6 +542,17 @@
     Array.prototype.forEach.call(el.msgs.querySelectorAll(".pdel"), function (b) {
       b.onclick = function () { (st.pending[t.id] || []).splice(+b.getAttribute("data-pi"), 1); renderThread(true); };
     });
+    const bills=el.msgs.querySelectorAll("[data-invoice]");
+    if(bills.length)DealDesk.available().then(ok=>{
+      if(ok)bills.forEach(b=>{
+        b.hidden=false;
+        b.onclick=()=>DealDesk.fromChat(+b.dataset.invoice,t).catch(e=>alert(String(e)));
+      });
+    });
+    if (window.invoiceTarget && window.invoiceTarget.tid===t.id) {
+      const file=el.msgs.querySelector('[data-fid="'+window.invoiceTarget.id+'"]');
+      if(file){window.invoiceTarget=null;file.classList.add("dd-highlight");setTimeout(()=>file.scrollIntoView({block:"center"}),180)}
+    }
     loadChatImages();
     paintReply();
     if (!keepScroll || atBottom) { if (window.mpbStick) mpbStick(el.msgs); else el.msgs.scrollTop = el.msgs.scrollHeight; }
@@ -562,7 +573,7 @@
   }
   function mailIn(m) {
     var sp = splitMail(m.text), open = st.openTail[m.id];
-    return '<div class="cm in mail">' + (m.subject ? '<div class="sj2">✉ ' + esc(m.subject) + "</div>" : "") + esc(sp.main) + filesHtml(m.files) +
+    return '<div class="cm in mail">' + (m.subject ? '<div class="sj2">✉ ' + esc(m.subject) + "</div>" : "") + esc(sp.main) + filesHtml(m.files,m.direction==="in") +
       (sp.tail ? (open ? '<div class="tail">' + esc(sp.tail) + '</div><button type="button" class="tailbtn" data-tail="' + m.id + '">скрыть ⌃</button>'
                        : '<button type="button" class="tailbtn" data-tail="' + m.id + '">··· подпись и прошлые письма — показать</button>') : "") +
       '<div class="mt"><button type="button" class="rep" data-rep="' + m.id + '">↩ Ответить</button><span>' + fmtFull(m.ts) + delBtn(m) + "</span></div></div>";
@@ -672,7 +683,7 @@
         delivery
           .then(function(){
             b.textContent="Отправлено";notify(textOnly?"Текст КП отправлен в Авито":"Отправлено: "+f.name);
-            return MPBK.registerKp({model: window.__kpc.modelFor(k.saved), name:k.saved.object,
+            return MPBK.registerKp({threadId:t.id,model: window.__kpc.modelFor(k.saved), name:k.saved.object,
               address:k.saved.address, total:k.total, num:k.saved.num, phone:t.peer || ""})
               .then(function(){if(window.invalidateKpRegistry)window.invalidateKpRegistry();})
               .catch(function(e){notify("КП отправлено. Ошибка записи в реестр: "+e);});
@@ -797,6 +808,33 @@
       "</div>";
     var slot=el.info.querySelector("[data-next-slot]");
     buildNextStep(slot,t);
+    const sup=document.createElement("details");
+    sup.innerHTML='<summary class="dd-link">Счета и поставки</summary><div id="threadDeliveries" class="dd-panel"></div>';
+    const role=document.createElement("select"), roleKey="mpb:panel:"+t.id;
+    role.className="dd-role";role.setAttribute("aria-label","Режим переписки");
+    role.innerHTML='<option value="client">Заказчик</option><option value="supplier">Поставщик</option><option value="other">Другая переписка</option>';
+    const who=el.info.querySelector(".who");
+    who.after(role,sup);
+    role.value=localStorage.getItem(roleKey)||"client";
+    function switchMode(){
+      el.info.classList.toggle("dd-minimal",role.value!=="client");
+      sup.hidden=role.value==="other"||!canSupply;
+      sup.open=canSupply&&role.value==="supplier";
+    }
+    role.onchange=()=>{localStorage.setItem(roleKey,role.value);switchMode()};
+    let canSupply=false;
+    sup.lastChild.dataset.id=t.id;
+    sup.ontoggle=()=>{if(sup.open)DealDesk.supplies(sup.lastChild,null,t)};
+    sup.hidden=true;
+    DealDesk.available().then(ok=>{
+      if(!role.isConnected)return;
+      canSupply=ok;
+      if(!ok){
+        role.querySelector('[value=supplier]').remove();
+        if(!role.value)role.value="client";
+      }
+      switchMode();
+    });
     document.getElementById("qaKp").onclick=function(){if(window.MPBK)MPBK.forThread(name,t.peer,t.id);};
     var create=document.getElementById("qaNew");
     create.onclick=function(){
@@ -808,7 +846,7 @@
       form.onsubmit=async function(e){
         e.preventDefault();var data=Object.fromEntries(new FormData(form));data.customer=data.customer.trim();if(!data.customer)return;
         var now=new Date(),today=new Date(now-now.getTimezoneOffset()*60000).toISOString().slice(0,10);
-        Object.assign(data,{date:today,lastContact:today,status:"Новое обращение",funnel:t.channel==="avito"?"Авито":"Переписка",owner:window.MPBC && MPBC.me && MPBC.me.name||"",comment:"Создано из переписки"});
+        Object.assign(data,{threadId:t.id,date:today,lastContact:today,status:"Новое обращение",funnel:t.channel==="avito"?"Авито":"Переписка",owner:window.MPBC && MPBC.me && MPBC.me.name||"",comment:"Создано из переписки"});
         var save=form.querySelector("button");save.disabled=true;
         try{
           await callServer("api_kpregCreate",data);
@@ -957,14 +995,16 @@
   var DOC_KIND = { pdf: ["PDF", "#d64545"], doc: ["DOC", "#2b6cb0"], docx: ["DOC", "#2b6cb0"], xls: ["XLS", "#1d8a4e"], xlsx: ["XLS", "#1d8a4e"], csv: ["CSV", "#1d8a4e"], ppt: ["PPT", "#d9822b"], pptx: ["PPT", "#d9822b"], zip: ["ZIP", "#7f77dd"], rar: ["RAR", "#7f77dd"], "7z": ["7Z", "#7f77dd"], txt: ["TXT", "#5f5e5a"], dwg: ["DWG", "#0f6e56"], dxf: ["DXF", "#0f6e56"] };
   var imgCache = {};
   function fileExt(n) { var m = /\.([A-Za-z0-9]{1,5})$/.exec(n || ""); return m ? m[1].toLowerCase() : ""; }
-  function filesHtml(files) {
+  window.openSupplyFile=(id,name)=>openFile(id,name,/\.pdf$/i.test(name)?"application/pdf":"");
+  function filesHtml(files,incoming) {
     if (!files || !files.length) return "";
     return '<div class="fl">' + files.map(function (f) {
       if (/^image\/(png|jpe?g|gif|webp)$/i.test(f.mime || "")) {
         return '<button type="button" class="cf cimg" data-fid="' + f.id + '" data-name="' + esc(f.name) + '" data-mime="' + esc(f.mime) + '" title="' + esc(f.name) + '"><img alt="' + esc(f.name) + '"><span class="ld">Загрузка фото…</span></button>';
       }
       var k = DOC_KIND[fileExt(f.name)] || [(fileExt(f.name) || "ФАЙЛ").toUpperCase().slice(0, 4), "#5f5e5a"];
-      return '<button type="button" class="cf cdoc" data-fid="' + f.id + '" data-name="' + esc(f.name) + '" data-mime="' + esc(f.mime) + '"><span class="dk" style="background:' + k[1] + '">' + esc(k[0]) + '</span><span class="dn"><b>' + esc(f.name) + "</b><small>" + k[0] + " · " + fmtSize(f.size) + "</small></span></button>";
+      return '<button type="button" class="cf cdoc" data-fid="' + f.id + '" data-name="' + esc(f.name) + '" data-mime="' + esc(f.mime) + '"><span class="dk" style="background:' + k[1] + '">' + esc(k[0]) + '</span><span class="dn"><b>' + esc(f.name) + "</b><small>" + k[0] + " · " + fmtSize(f.size) + "</small></span></button>" +
+        (incoming && /\.(pdf|xlsx?|docx?)$/i.test(f.name) ? '<button type="button" class="dd-bill" hidden data-invoice="'+Number(f.id)+'">Внести в ожидание</button>' : "");
     }).join("") + "</div>";
   }
   function loadChatImages() {
@@ -1455,6 +1495,8 @@
       }
       if(transfer && transfer.thread && !st.threads.some(t=>t.id===transfer.thread.id))st.threads.push(transfer.thread);
       var m = location.hash.match(/[?&]t=([^&]+)/);
+      const fid=location.hash.match(/[?&]invoice=(\d+)/);
+      if (m && fid) window.invoiceTarget={tid:decodeURIComponent(m[1]),id:+fid[1]};
       if (m) { var tid = decodeURIComponent(m[1]); if (st.sel !== tid && st.threads.some(function (x) { return x.id === tid; })) openThread(tid); }
       if(transfer && m && st.sel===decodeURIComponent(m[1])){
         if(transfer.text.trim()){
