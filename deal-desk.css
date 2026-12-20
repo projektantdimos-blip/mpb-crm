@@ -4,3 +4,23 @@
 .dd-role{margin:8px 0}.dd-form textarea{resize:vertical}.dd-dialog .dd-form input[readonly]{opacity:.75}
 #dealBoard .toolbar{display:grid;grid-template-columns:2fr 1fr 1fr;gap:12px}
 @media(max-width:700px){#dealBoard .toolbar{grid-template-columns:1fr}}
+
+body:has(#dealDrawer[open]){overflow:hidden}
+#dealDrawer{padding:0 20px 24px;width:min(910px,96vw);max-width:100vw;height:100dvh;max-height:100dvh;margin:0 0 0 auto;overflow:auto;overscroll-behavior:contain;border:0;border-left:1px solid var(--line);background:var(--bg);color:var(--ink);box-shadow:-14px 0 40px #030e2430}
+#dealDrawer::backdrop{background:rgba(5,14,30,.38)}
+#dealDrawer .dd-head,#dealDrawer .dd-nav{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:15px 0}
+#dealDrawer .dd-head{position:sticky;top:0;background:var(--bg);z-index:5;border-bottom:1px solid var(--line)}
+#dealDrawer .dd-head strong{flex:1;font-size:17px;overflow-wrap:anywhere}
+#dealDrawer #kpDelBtn{color:#d84653;border:1px solid currentColor;background:transparent}
+#dealDrawer #kp-work-detail{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr)}
+#dealDrawer .dd-pane,#dealDrawer .kp-actions-col{min-width:0;grid-row:auto}
+#dealDrawer .kp-passport{justify-content:flex-start}
+#dealDrawer .kp-passport h2{display:none}
+#dealDrawer .kp-services{font-size:14px;width:100%;overflow-wrap:anywhere}
+#dealDrawer .kp-services td{padding:9px 4px;vertical-align:top}
+#dealDrawer .kp-services :is(th,td):last-child{white-space:nowrap;text-align:right}
+#dealDrawer .kp-mail .mail-feed{max-height:42vh}
+#dealDrawer [hidden],#dealBoard [hidden]{display:none!important}
+#dealDrawer .kp-actions-col .dd-row{gap:5px}
+#dealDrawer .kp-actions-col .tab{font-size:13px;padding:7px 10px}
+@media(max-width:760px){#dealDrawer{padding:0 12px;width:100vw}#dealDrawer #kp-work-detail{grid-template-columns:minmax(0,1fr)}#dealDrawer .dd-head strong{order:5;flex-basis:100%}#dealDrawer .dd-nav{gap:4px}#dealDrawer .tab{font-size:12px;padding:7px}}

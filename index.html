@@ -1069,9 +1069,9 @@ globalRouter();
 #kpreg-app .kp-flow button{margin:4px 4px 0 0}
 #kpreg-app .kp-flow [role=status]{color:var(--blue)}
 </style>
-<link rel="stylesheet" href="deal-desk.css?v=20261220">
+<link rel="stylesheet" href="deal-desk.css?v=20261220drawer">
 <script src="deal-desk.js?v=20261220"></script>
-<script src="deal-board.js?v=20261220"></script>
+<script src="deal-board.js?v=20261220drawer"></script>
 <script src="pipeline.js?v=20261204hints"></script>
 <script>
 (function(){
@@ -1165,81 +1165,80 @@ function renderDetailLoading(){
 
 var listFilter = { scope: "active", funnel: "Все" };
 
-function renderList(selectedRow){
-  var app = document.getElementById("kpreg-app");
-  var withCalc = cache.leads.map(function(l){ return { l:l, c:computeLead(l) }; });
-
-  if(!selectedRow && listFilter.scope==="active"){
-    app.innerHTML=header(false)+'<div class="wrap2"><div class="toolbar"><button class="tab active">Канбан</button><button class="tab" id="dealArchive">Архив</button><button class="primary" id="newDeal">+ Новая заявка</button></div><div id="dealBoard"></div></div>';
-    document.getElementById("dealArchive").onclick=()=>{listFilter.scope="archive";listFilter.funnel="Все";renderList()};
-    document.getElementById("newDeal").onclick=()=>location.hash="#/kpreg/new";
-    DealBoard.draw(document.getElementById("dealBoard"),withCalc.filter(x=>!x.c.archived),row=>location.hash="#/kpreg/lead/"+row,(row,patch)=>callServer("api_kpregSave",row,patch));
-    return;
-  }
-  var activeAll = withCalc.filter(function(x){ return !x.c.archived; });
-  var archivedAll = withCalc.filter(function(x){ return x.c.archived; });
-  var overdueCount = activeAll.filter(function(x){ return x.c.overdue; }).length;
-  var activeSum = activeAll.reduce(function(s,x){ return s + (+x.l.amount||0); }, 0);
-
-  var pool = listFilter.scope === "archive" ? archivedAll : activeAll;
-  pool.sort(function(a,b){ return (b.c.days ?? -1) - (a.c.days ?? -1) || a.l.row - b.l.row; });
-  var funnels = ["Все"].concat(FUNNEL_SOURCES);
-  var items = pool.filter(function(x){ return listFilter.funnel==="Все" || x.l.funnel===listFilter.funnel; });
-
-  var scopeTabs = '<button class="tab ' + (listFilter.scope==="active"?"active":"") + '" data-scope="active">Активные (' + activeAll.length + ')</button>'
-    + '<button class="tab ' + (listFilter.scope==="archive"?"active":"") + '" data-scope="archive">Архив (' + archivedAll.length + ')</button>';
-  var funnelTabs = funnels.map(function(f){
-    return '<button class="tab ' + (listFilter.funnel===f?"active":"") + '" data-funnel="' + esc(f) + '">' + esc(f) + '</button>';
-  }).join(" ");
-
-  var selected = items.find(function(x){ return x.l.row === selectedRow; }) || items[0];
-  var queue = items.map(function(x){
-    var l = x.l, c = x.c;
-    var age = c.days === null ? "Дата контакта неизвестна" : "Без контакта: " + c.days + " дн.";
-    return '<button class="kp-choice'+(c.overdue?' kp-overdue':'')+'" aria-pressed="'+(x===selected)+'" data-pick="'+l.row+'"><b>'+esc(l.customer)+'</b><small>'+esc(l.status)+' · '+money(l.amount)+'</small><small class="kp-age">'+age+'</small></button>';
-  }).join("");
-  var bodyHtml = selected ? '<div class="kp-work"><aside class="card kp-queue">'+queue+'</aside><section id="kp-work-detail"></section></div>' : '<div class="card">В этой группе нет заявок</div>';
-  app.innerHTML = header(false)
-    + '<div class="wrap2">'
-    + '<div class="kpis" hidden style="display:none">'
-    + kpiHtml("hero","wallet",money(activeSum),"Сумма КП в работе")
-    + kpiHtml("","briefcase",activeAll.length,"Активных заявок","c-blue")
-    + kpiHtml("","phone",overdueCount,"Нет контакта "+OVERDUE_DAYS+"+ дн.","c-bad")
-    + kpiHtml("","trophy",archivedAll.filter(function(x){ return x.l.status==="Выиграно"; }).length,"Выиграно","c-ok")
-    + '</div>'
-    + '<div class="toolbar"><div class="tabs">' + scopeTabs + '</div></div>'
-    + '<div class="toolbar"><button class="tab" id="backToBoard">← Канбан</button><div class="tabs">' + funnelTabs + '</div><button class="primary" id="kpNewBtn">+ Новая заявка</button></div>'
-    + bodyHtml
-    + '</div>';
-
-  document.querySelectorAll("#kpreg-app .tab[data-scope]").forEach(function(el){
-    el.onclick = function(){ listFilter.scope = el.dataset.scope; renderList(); };
-  });
-  document.querySelectorAll("#kpreg-app .tab[data-funnel]").forEach(function(el){
-    el.onclick = function(){ listFilter.funnel = el.dataset.funnel; renderList(); };
-  });
-  document.getElementById("backToBoard").onclick=function(){
-    listFilter.scope="active";
-    if(location.hash==="#/kpreg/")renderList();
-    else location.hash="#/kpreg/";
-  };
-  document.getElementById("kpNewBtn").onclick = function(){ location.hash = "#/kpreg/new"; };
-  if (selected) {
-    renderDetail(selected.l, false, document.getElementById("kp-work-detail"));
-    app.querySelectorAll("[data-pick]").forEach(function(b){
-      b.onclick = function(){
-        var offset = b.closest(".kp-queue").scrollTop;
-        history.replaceState(history.state,"","#/kpreg/lead/"+b.dataset.pick);
-        renderList(+b.dataset.pick);
-        app.querySelector(".kp-queue").scrollTop = offset;
-        var detail = app.querySelector("#kp-work-detail");
-        var rect = detail.firstElementChild.getBoundingClientRect();
-        if (rect.top < 0 || rect.bottom > innerHeight) detail.scrollIntoView({block:"start"});
-      };
-    });
-  }
+function renderList(){
+  const app=document.getElementById("kpreg-app");
+  const archive=listFilter.scope==="archive";
+  app.innerHTML=header(false)+'<div class="wrap2"><div class="toolbar"><button class="tab" id="dealActive">Канбан</button><button class="tab" id="dealArchive">Архив</button><button class="primary" id="newDeal">+ Новая заявка</button></div><div id="dealBoard"></div></div>';
+  document.getElementById(archive?"dealArchive":"dealActive").classList.add("active");
+  document.getElementById("dealActive").onclick=()=>{listFilter.scope="active";renderList()};
+  document.getElementById("dealArchive").onclick=()=>{listFilter.scope="archive";renderList()};
+  document.getElementById("newDeal").onclick=()=>location.hash="#/kpreg/new";
+  paintBoard();
 }
-
+function paintBoard(){
+  const board=document.getElementById("dealBoard");
+  if(!board)return;
+  const archive=listFilter.scope==="archive";
+  const items=cache.leads.filter(l=>computeLead(l).archived===archive).map(l=>({l}));
+  DealBoard.draw(board,items,row=>{
+    const lead=cache.leads.find(x=>x.row===row);
+    if(lead)openDeal(lead);
+  },async(row,patch)=>{
+    await callServer("api_kpregSave",row,patch);
+    if(window.MPBK)MPBK.invalidate();
+  },archive);
+}
+function closeDeal(){
+  const dialog=document.getElementById("dealDrawer");
+  if(!dialog)return;
+  const pos=dialog.anchor;
+  dialog.close();dialog.remove();
+  if(location.hash.startsWith("#/kpreg/lead/"))window.history.replaceState(null,"","#/kpreg/");
+  paintBoard();
+  const target=document.querySelector('[data-lead="'+pos.row+'"]');
+  if(target)target.focus({preventScroll:true});
+  window.scrollTo(0,pos.y);
+}
+window.addEventListener("hashchange",()=>{
+  const dialog=document.getElementById("dealDrawer");
+  if(dialog && !location.hash.startsWith("#/kpreg/lead/")){dialog.close();dialog.remove()}
+});
+function openDeal(lead){
+  if(!document.getElementById("dealBoard")){
+    listFilter.scope=computeLead(lead).archived?"archive":"active";
+    renderList();
+  }
+  let d=document.getElementById("dealDrawer");
+  if(!d){
+    d=document.createElement("dialog");d.id="dealDrawer";
+    d.setAttribute("aria-label","Карточка КП");
+    document.getElementById("kpreg-app").appendChild(d);
+    d.oncancel=e=>{e.preventDefault();closeDeal()};
+    d.onclick=e=>{if(e.target===d&&e.clientX<d.getBoundingClientRect().left)closeDeal()};
+  }
+  d.anchor={row:lead.row,y:window.scrollY};
+  d.innerHTML='<header class="dd-head"><button type="button" class="ghost" data-return>← К доске</button><strong>'+esc(lead.customer)+'</strong><button type="button" class="danger" id="kpDelBtn">Удалить КП</button><button class="ghost" type="button" aria-label="Закрыть" data-return>✕</button></header>'+
+    '<nav class="dd-nav"><button class="tab active">Предложение</button><button class="tab">Переписка</button><button class="tab">Работа по сделке</button></nav><section id="kp-work-detail"></section>';
+  d.querySelectorAll("[data-return]").forEach(b=>b.onclick=closeDeal);
+  const panel=d.lastElementChild;
+  renderDetail(lead,false,panel);
+  const tabs=d.querySelectorAll(".dd-nav button");
+  const groups=[[panel.querySelector(".kp-issued"),panel.querySelector(".kp-contact-log")],[panel.querySelector(".kp-mail")],[panel.querySelector(".kp-flow")]];
+  const pane=document.createElement("div");pane.className="dd-pane";
+  panel.querySelector(".kp-mail-col").remove();
+  panel.querySelector(".kp-actions-col").before(pane);
+  groups.flat().filter(Boolean).forEach(node=>pane.appendChild(node));
+  tabs.forEach((b,i)=>{
+    b.disabled=!groups[i][0];
+    b.onclick=()=>{
+      tabs.forEach((tab,k)=>{tab.classList.toggle("active",i===k);groups[k].forEach(n=>{if(n)n.hidden=k!==i})});
+      d.scrollTop=0;
+    };
+  });
+  tabs[0].click();
+  if(!d.open)d.showModal();
+  d.scrollTop=0;
+}
 function showIssuedQuote(app, lead) {
   var card = document.createElement("section");
   card.className = "card kp-issued";
@@ -1262,11 +1261,7 @@ function showIssuedQuote(app, lead) {
   }).catch(function(){});
 }
 function renderDetail(lead, isNew, panel){
-  if (!panel && !isNew) {
-    listFilter.scope = computeLead(lead).archived ? "archive" : "active";
-    if (listFilter.funnel !== lead.funnel) listFilter.funnel = "Все";
-    return renderList(lead.row);
-  }
+  if (!panel && !isNew) return openDeal(lead);
   var app = panel || document.getElementById("kpreg-app");
   var l = lead || { row:null, date:todayISO(), customer:"", contact:"", phoneEmail:"", funnel:FUNNEL_SOURCES[0],
     object:"", essence:"", amount:0, status:STATUS_NAMES[0], lastContact:"", owner:"", comment:"" };
@@ -1300,8 +1295,8 @@ function renderDetail(lead, isNew, panel){
     + '<div class="actions">'
     + '<button class="primary" id="kpSaveBtn">' + (isNew ? "Создать заявку" : "Сохранить изменения") + '</button>'
     + (isNew ? "" : '<button class="ghost" id="kpTouchBtn">Отметить контакт сегодня</button>')
-    + (isNew ? "" : '<button class="danger" id="kpDelBtn">Удалить заявку</button>')
-    + '<button class="ghost" type="button" onclick="location.hash=\'#/kpreg/\'; window.__subRouters.kpreg();">Отмена</button>'
+
+    + (panel ? '<button class="ghost" id="cancelDeal">Отмена</button>' : '<button class="ghost" type="button" onclick="location.hash=\'#/kpreg/\'; window.__subRouters.kpreg();">Отмена</button>')
     + '</div>'
     + '</div></div>';
 
@@ -1341,16 +1336,7 @@ function renderDetail(lead, isNew, panel){
       var input = panel.querySelector("#k_lastContact");
       input.value = date;
       refreshStatus();
-      var list = panel.parentElement.querySelector(".kp-queue");
-      var button = list.querySelector('[data-pick="'+l.row+'"]');
-      button.classList.remove("kp-overdue");
-      button.querySelector(".kp-age").textContent = "Без контакта: 0 дн.";
-      var byRow = new Map(cache.leads.map(function(lead){return [lead.row,computeLead(lead).days ?? -1];}));
-      Array.from(list.children).sort(function(a,b){
-        return byRow.get(+b.dataset.pick)-byRow.get(+a.dataset.pick) || +a.dataset.pick-+b.dataset.pick;
-      }).forEach(function(b){list.appendChild(b);});
-      var count=document.querySelector("#kpreg-app .kpi .ic.c-bad");
-      if(count) count.parentElement.querySelector(".v").textContent=cache.leads.filter(function(lead){var c=computeLead(lead);return !c.archived && c.overdue;}).length;
+      paintBoard();
     });
   }
   if (!isNew) showIssuedQuote(app, l);
@@ -1375,8 +1361,7 @@ function renderDetail(lead, isNew, panel){
         Object.assign(l,fresh);renderDetail(l,false);return;
       }
       Object.assign(l,fresh);refreshStatus();
-      var label=panel.parentElement.querySelector('[data-pick="'+l.row+'"] small');
-      if(label)label.textContent=l.status+" · "+money(l.amount);
+      paintBoard();
     });
     var center = document.createElement("div");
     center.className = "kp-mail-col";
@@ -1457,27 +1442,22 @@ function renderDetail(lead, isNew, panel){
       document.getElementById("k_lastContact").value = todayISO();
       refreshStatus();
     };
+    document.getElementById("cancelDeal").onclick=closeDeal;
     document.getElementById("kpDelBtn").onclick = function(){
-      if (!confirm('Удалить заявку «' + l.customer + '»? Это действие необратимо.')) return;
+      if (!confirm('Удалить карточку КП из реестра?\n' + l.customer + ' · ' + (l.object || "") + ' · ' + money(l.amount) + '\nИстория этой заявки будет удалена. Переписка и задачи сохранятся. Отменить удаление нельзя.')) return;
       var button = this;
       button.disabled = true;
       button.textContent = "Удаляю…";
       callServer("api_kpregDelete", l.row).then(function(){
         cache.leads = cache.leads.filter(function(x){return x.row !== l.row;});
         if (window.MPBK) MPBK.invalidate();
-        if (!button.isConnected) {
-          if (location.hash.indexOf("#/kpreg/") !== 0) return;
-          var current = document.querySelector(".kp-choice[aria-pressed=true]");
-          if (current) renderList(+current.dataset.pick);
-          return;
-        }
-        if (location.hash.indexOf("#/kpreg/lead/") === 0) history.replaceState(history.state,"","#/kpreg/");
-        renderList();
+        if(button.isConnected)closeDeal();
+        else paintBoard();
       }).catch(function(msg){
         if (!button.isConnected) return;
         button.disabled = false;
-        button.textContent = "Удалить заявку";
-        document.getElementById("kp_notice").textContent = "Не удалось удалить заявку: " + msg;
+        button.textContent = "Удалить КП";
+        alert("Не удалось удалить КП. " + msg);
       });
     };
   }

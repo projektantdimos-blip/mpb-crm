@@ -3,7 +3,7 @@ window.DealBoard=(()=>{
  const money=v=>Number(v||0).toLocaleString('ru-RU')+' ₽',today=()=>new Date().toLocaleDateString('sv-SE');
  const titles=['КП отправлено','Обсуждение','Согласовано'],statuses=['КП отправлено','Переговоры','Согласование условий'];
  let source='',manager='',filter='',search='';
- function draw(host,items,open,save){
+ function draw(host,items,open,save,archive=false){
    let leads=items.map(x=>x.l), options=key=>[...new Set(leads.map(l=>l[key]).filter(Boolean))].sort().map(x=>'<option>'+e(x)+'</option>').join('');
    host.innerHTML='<div class="toolbar"><input type="search" placeholder="Клиент, объект или № КП"><select aria-label="Источник"><option value="">Все источники</option>'+options("funnel")+'</select><select aria-label="Менеджер"><option value="">Все менеджеры</option>'+options("owner")+'</select></div><div class="dd-row dd-tabs"></div><div class="dd-board"></div>';
    let q=host.querySelector('input'),[src,mgr]=host.querySelectorAll('select');
@@ -12,17 +12,19 @@ window.DealBoard=(()=>{
      search=q.value;source=src.value;manager=mgr.value;
      let arr=leads.filter(l=>(!source||l.funnel===source)&&(!manager||l.owner===manager)&&[l.customer,l.object,l.essence,l.contact,l.phoneEmail].join(' ').toLowerCase().includes(search.toLowerCase()));
      let due=l=>!l.nextActionDate?'':l.nextActionDate<today()?'late':l.nextActionDate===today()?'today':'';
+     host.querySelector('.dd-tabs').hidden=archive;
      host.querySelector('.dd-tabs').innerHTML=[['today','На сегодня'],['late','Просрочено']].map(([key,title])=>'<button class="tab '+(filter===key?'active':'')+'" data-filter="'+key+'">'+title+' · '+arr.filter(l=>due(l)===key).length+'</button>').join('');
      host.querySelectorAll('[data-filter]').forEach(b=>b.onclick=()=>{filter=filter===b.dataset.filter?'':b.dataset.filter;paint()});
-     if(filter)arr=arr.filter(l=>due(l)===filter);
+     if(filter&&!archive)arr=arr.filter(l=>due(l)===filter);
      let groups=[[],[],[],[]];
      arr.sort((a,b)=>(a.nextActionDate||'z').localeCompare(b.nextActionDate||'z')).forEach(l=>{let i=statuses.indexOf(l.status);groups[i<0?3:i].push(l)});
      function card(l){
        let d=due(l),date=l.nextActionDate?l.nextActionDate.split('-').reverse().join('.'):'Без даты';
-       return `<button class="task-card dd-deal" draggable="true" data-lead="${+l.row}"><div class="dd-row"><b>${e(l.customer)}</b><small>№ ${l.row-1}</small></div><p>${e(l.object||l.essence)}</p><div class="dd-row"><strong>${money(l.amount)}</strong><span class="worktype">${e(l.funnel)}</span></div><hr><div class="dd-row"><span class="badge ${d==='late'?'c-bad':d?'c-warn':'c-blue'}">${d==='today'?'Сегодня':date}</span><small>${e(l.owner)}</small></div><p>${e(l.nextAction||'Назначить действие')}</p></button>`
+       return `<button class="task-card dd-deal" draggable="true" data-lead="${+l.row}"><div class="dd-row"><b>${e(l.customer)}</b><small>№ ${l.row-1}</small></div><p>${e(l.object||l.essence)}</p><div class="dd-row"><strong>${money(l.amount)}</strong><span class="worktype">${e(l.funnel)}</span></div><hr><div class="dd-row"><span class="badge ${d==='late'?'c-bad':d?'c-warn':'c-blue'}">${d==='today'?'Сегодня':date}</span><small>${e(l.owner)}</small></div><p>${e(archive?l.status:l.nextAction||'Назначить действие')}</p></button>`
      }
      let board=host.querySelector('.dd-board');
-     board.innerHTML=(groups[3].length?'<details class="dd-incoming" open><summary>Новые обращения · '+groups[3].length+'</summary>'+groups[3].map(card).join('')+'</details>':'')+titles.map((t,i)=>'<section class="board-col" style="--tc:var(--'+['brand-2','t-proekt','ok'][i]+')" data-column="'+i+'"><h3>'+t+' · '+groups[i].length+'</h3><small>'+money(groups[i].reduce((a,l)=>a+Number(l.amount||0),0))+'</small>'+groups[i].map(card).join('')+'</section>').join('');
+     board.classList.toggle("dd-archive",archive);
+     board.innerHTML=archive?(arr.map(card).join("")||"<p>Нет заявок в архиве</p>"):(groups[3].length?'<details class="dd-incoming" open><summary>Новые обращения · '+groups[3].length+'</summary>'+groups[3].map(card).join('')+'</details>':'')+titles.map((t,i)=>'<section class="board-col" style="--tc:var(--'+['brand-2','t-proekt','ok'][i]+')" data-column="'+i+'"><h3>'+t+' · '+groups[i].length+'</h3><small>'+money(groups[i].reduce((a,l)=>a+Number(l.amount||0),0))+'</small>'+groups[i].map(card).join('')+'</section>').join('');
      board.querySelectorAll('[data-lead]').forEach(b=>{b.onclick=()=>open(+b.dataset.lead);b.ondragstart=ev=>ev.dataTransfer.setData('application/x-mpb',b.dataset.lead)});
      board.querySelectorAll('[data-column]').forEach(col=>{
        col.ondragover=ev=>ev.preventDefault();
