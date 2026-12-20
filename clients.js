@@ -467,7 +467,7 @@
       var name = $("ncCust").value.trim();
       if (!name) { $("ncErr").textContent = "Укажите заказчика"; return; }
       var go = $("ncGo"); go.disabled = true; go.textContent = "Создаю…";
-      var data = { date: today, customer: name, funnel: $("ncFun").value, contact: $("ncContact").value.trim(), phoneEmail: $("ncPhone").value.trim(), object: $("ncObj").value.trim(), essence: "", amount: 0, status: "Новое обращение", owner: $("ncOwn").value.trim(), lastContact: today, comment: "Создано из переписки" };
+      var data = { threadId:tid||"",nextAction:"Уточнить состав работ",nextActionDate:today,date: today, customer: name, funnel: $("ncFun").value, contact: $("ncContact").value.trim(), phoneEmail: $("ncPhone").value.trim(), object: $("ncObj").value.trim(), essence: "", amount: 0, status: "Новое обращение", owner: $("ncOwn").value.trim(), lastContact: today, comment: "Создано из переписки" };
       callServer("api_kpregCreate", data).then(function () {
         S.at = 0; T.closeModal(); U.toast("Клиент «" + name + "» создан");
         K.forThread(name, $("ncPhone") ? "" : peer, tid);
@@ -495,6 +495,7 @@
   function kpRe(num) { return new RegExp("КП\\s*№\\s*" + String(num).replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "(?!\\d)"); }
   K.registerKp = function (info) {
     var d = new Date(), today = d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2);
+    const due=new Date(d);due.setDate(due.getDate()+1);const follow=due.toLocaleDateString("sv-SE");
     var num = String(info.num || "").trim(), src = info.source || "переписки";
     return load(true).then(function () {
       var closed = ["Выиграно", "Отказ", "Отложено"], later = ["Переговоры", "Согласование условий", "Выиграно", "Отказ", "Отложено"];
@@ -513,10 +514,13 @@
         if (!data.phoneEmail && info.phone) data.phoneEmail = info.phone;
         if (info.model || +info.total > 0) data.amount = info.total;
         data.lastContact = today;
+        if(!closed.includes(data.status) && (!lead.nextAction || !lead.nextActionDate || ["Уточнить состав работ","Подготовить КП","Подготовить новый расчёт"].includes(lead.nextAction))){
+          data.nextAction="Уточнить решение по КП";data.nextActionDate=follow;
+        }
         if (num && !kpRe(num).test(String(data.essence || ""))) data.essence = (data.essence ? data.essence + " · " : "") + "КП № " + num;
         return callServer("api_kpregSave", lead.row, data).then(function () { S.at = 0; return { created: false, row: lead.row }; });
       }
-      var n = { date: today, customer: info.name, funnel: "Переписка", contact: "", phoneEmail: info.phone || "", object: info.address || "", essence: "КП № " + num, amount: info.total, status: "КП отправлено", owner: info.owner || "", lastContact: today, comment: "Создано при формировании КП из " + src };
+      var n = {nextAction:"Уточнить решение по КП",nextActionDate:follow,date: today, customer: info.name, funnel: "Переписка", contact: "", phoneEmail: info.phone || "", object: info.address || "", essence: "КП № " + num, amount: info.total, status: "КП отправлено", owner: info.owner || "", lastContact: today, comment: "Создано при формировании КП из " + src };
       if (info.threadId) n.threadId=info.threadId;
       if (info.model) n.issuedQuote = JSON.stringify(info.model);
       if (c && c.leads.length) {

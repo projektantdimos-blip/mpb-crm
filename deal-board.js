@@ -1,7 +1,7 @@
 window.DealBoard=(()=>{
  const e=s=>String(s??"").replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;").replaceAll('"',"&quot;");
  const money=v=>Number(v||0).toLocaleString('ru-RU')+' ₽',today=()=>new Date().toLocaleDateString('sv-SE');
- const titles=['КП отправлено','Обсуждение','Согласовано'],statuses=['КП отправлено','Переговоры','Согласование условий'];
+ const titles=['КП отправлено','Обсуждение','Подготовка договора'],statuses=['КП отправлено','Переговоры','Согласование условий'];
  let source='',manager='',filter='',search='';
  function draw(host,items,open,save,archive=false){
    let leads=items.map(x=>x.l), options=key=>[...new Set(leads.map(l=>l[key]).filter(Boolean))].sort().map(x=>'<option>'+e(x)+'</option>').join('');
@@ -20,7 +20,7 @@ window.DealBoard=(()=>{
      arr.sort((a,b)=>(a.nextActionDate||'z').localeCompare(b.nextActionDate||'z')).forEach(l=>{let i=statuses.indexOf(l.status);groups[i<0?3:i].push(l)});
      function card(l){
        let d=due(l),date=l.nextActionDate?l.nextActionDate.split('-').reverse().join('.'):'Без даты';
-       return `<button class="task-card dd-deal" draggable="true" data-lead="${+l.row}"><div class="dd-row"><b>${e(l.customer)}</b><small>№ ${l.row-1}</small></div><p>${e(l.object||l.essence)}</p><div class="dd-row"><strong>${money(l.amount)}</strong><span class="worktype">${e(l.funnel)}</span></div><hr><div class="dd-row"><span class="badge ${d==='late'?'c-bad':d?'c-warn':'c-blue'}">${d==='today'?'Сегодня':date}</span><small>${e(l.owner)}</small></div><p>${e(archive?l.status:l.nextAction||'Назначить действие')}</p></button>`
+       return `<button class="task-card dd-deal" draggable="true" data-lead="${+l.row}"><div class="dd-row"><b>${e(l.customer)}</b><small>№ ${l.row-1}</small></div><p>${e(l.object||l.essence)}</p><div class="dd-row"><strong>${money(l.amount)}</strong><span class="worktype">${e(l.funnel)}</span></div><hr><div class="dd-row"><span class="badge ${!archive&&(!l.nextAction||!l.nextActionDate)||d==='late'?'c-bad':d?'c-warn':'c-blue'}">${!archive&&(!l.nextAction||!l.nextActionDate)?'Назначить шаг и срок':d==='today'?'Сегодня':date}</span><small>${e(l.owner)}</small></div><p>${e(archive?l.status:l.nextAction||'Назначить действие')}</p></button>`
      }
      let board=host.querySelector('.dd-board');
      board.classList.toggle("dd-archive",archive);
@@ -29,8 +29,8 @@ window.DealBoard=(()=>{
      board.querySelectorAll('[data-column]').forEach(col=>{
        col.ondragover=ev=>ev.preventDefault();
        col.ondrop=async ev=>{ev.preventDefault();let l=arr.find(x=>x.row===+ev.dataTransfer.getData('application/x-mpb')),status=statuses[+col.dataset.column];if(!l||l.status===status)return;
-         if(l.status==='Новое обращение')return open(l.row);
-         try{await save(l.row,{status});l.status=status;paint()}catch(err){alert(String(err))}
+         if(l.status==='Новое обращение'||!l.nextAction||!l.nextActionDate)return open(l.row);
+         try{const patch={status};if(status===statuses[2])patch.nextAction='Подготовить договор';await save(l.row,patch);Object.assign(l,patch);paint()}catch(err){alert(String(err))}
        }
      })
    }
@@ -39,9 +39,9 @@ window.DealBoard=(()=>{
  function quick(panel,l){
    const el=document.createElement('div');el.className='dd-row';
    panel.querySelector('#k_nextAction').closest('.row2').before(el);
-   const actions=['Не ответил','Думают','Пересчёт','Дорого','Согласовано','Отказ'];
-   const tasks=['Повторить звонок','Уточнить решение','Подготовить новый расчёт','Обсудить смету','Подготовить договор',''];
-   el.innerHTML=actions.map(a=>'<button type="button" class="tab">'+a+'</button>').join('')+'<select hidden><option value="">Причина отказа</option>'+['Цена','Сроки','Выбрали конкурента','Нет бюджета','Отмена работ','Нет связи','Другое'].map(x=>'<option>'+x+'</option>').join('')+'</select>';
+   const actions=['Не ответил','Думают','Пересчёт','Подготовить договор','Отказ'];
+   const tasks=['Повторить звонок','Уточнить решение','Подготовить новый расчёт','Подготовить договор',''];
+   el.innerHTML=actions.map(a=>'<button type="button" class="tab">'+a+'</button>').join('')+'<select id="k_reason" hidden><option value="">Причина отказа</option>'+['Цена','Сроки','Выбрали конкурента','Нет бюджета','Отмена работ','Нет связи','Другое'].map(x=>'<option>'+x+'</option>').join('')+'</select>';
    let reason=el.querySelector('select'),field=k=>panel.querySelector('#k_'+k),last='';
    function result(value){
      const comment=field('comment'),prev=comment.value;
@@ -56,14 +56,15 @@ window.DealBoard=(()=>{
    });
    el.querySelectorAll('button').forEach((b,i)=>b.onclick=()=>{
      el.querySelectorAll('button').forEach(btn=>btn.classList.toggle('active',btn===b));
-     reason.hidden=i!==5;
-     field('status').value=i===5?'Отказ':i===4?statuses[2]:i>=1?statuses[1]:l.status;
+     reason.hidden=i!==4;
+     field('status').value=i===4?'Отказ':i===3?statuses[2]:i>=1?statuses[1]:l.status;
      field('nextAction').value=tasks[i];
-     let d=new Date();d.setDate(d.getDate()+(i===1?3:1));field('nextActionDate').value=i===5?'':d.toLocaleDateString('sv-SE');
+     let d=new Date();d.setDate(d.getDate()+(i===1?3:1));field('nextActionDate').value=i===4?'':d.toLocaleDateString('sv-SE');
      field('lastContact').value=i===0?l.lastContact||'':today();
      reason.value='';
      field('status').dispatchEvent(new Event('change'));
-     result(i===5?'':actions[i]);
+     result(i===4?'':actions[i]);
+     if(i===4)reason.focus();
    });
  }
  return {draw,quick}

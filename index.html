@@ -1062,8 +1062,8 @@ globalRouter();
 </style>
 <link rel="stylesheet" href="deal-desk.css?v=20261220sale">
 <script src="deal-desk.js?v=20261220"></script>
-<script src="deal-board.js?v=20261220sale"></script>
-<script src="pipeline.js?v=20261204hints"></script>
+<script src="deal-board.js?v=20261220simple"></script>
+<script src="pipeline.js?v=20261220simple"></script>
 <script>
 (function(){
 
@@ -1195,13 +1195,16 @@ window.addEventListener("hashchange",()=>{
   const dialog=document.getElementById("dealDrawer");
   if(dialog && !location.hash.startsWith("#/kpreg/lead/")){dialog.close();dialog.remove()}
 });
-function mountSale(panel,lead,readForm){
+function mountSale(panel,lead,readForm,flowRequest){
   const area=document.createElement("div");
   area.className="dd-sale";
   panel.querySelector(".kp-contact").appendChild(area);
   const endpoint="/pipeline/"+lead.row;
-  MPBC.call(endpoint).then(flow=>{
+  flowRequest.then(flow=>{
     if(!area.isConnected)return;
+    const contractTab=panel.parentElement.querySelector(".dd-nav button:last-child");
+    contractTab.hidden=lead.status!=="Согласование условий" && !["edo","contract","followup"].includes(flow.stage) && !(flow.stage==="work"&&!flow.sold_on);
+    if(contractTab.hidden&&contractTab.classList.contains("active"))panel.parentElement.querySelector(".dd-nav button").click();
     if(flow.task){
       area.innerHTML='<a class="dd-link" href="#/task/'+Number(flow.task)+'">Открыть задачу № '+Number(flow.task)+' →</a>';
       return;
@@ -1256,7 +1259,7 @@ function openDeal(lead){
   }
   d.anchor={row:lead.row,y:window.scrollY};
   d.innerHTML='<header class="dd-head"><button type="button" class="ghost" data-return>← К доске</button><strong>'+esc(lead.customer)+'</strong><button type="button" class="danger" id="kpDelBtn">Удалить КП</button><button class="ghost" type="button" aria-label="Закрыть" data-return>✕</button></header>'+
-    '<nav class="dd-nav"><button class="tab active">Предложение</button><button class="tab">Переписка</button><button class="tab">Работа по сделке</button></nav><section id="kp-work-detail"></section>';
+    '<nav class="dd-nav"><button class="tab active">Предложение</button><button class="tab">Переписка</button><button class="tab">Договор</button></nav><section id="kp-work-detail"></section>';
   d.querySelectorAll("[data-return]").forEach(b=>b.onclick=closeDeal);
   const panel=d.lastElementChild;
   renderDetail(lead,false,panel);
@@ -1273,7 +1276,7 @@ function openDeal(lead){
       d.scrollTop=0;
     };
   });
-  tabs[0].click();
+  tabs[lead.status==="Согласование условий"?2:0].click();
   if(!d.open)d.showModal();
   d.scrollTop=0;
 }
@@ -1301,7 +1304,7 @@ function showIssuedQuote(app, lead) {
 function renderDetail(lead, isNew, panel){
   if (!panel && !isNew) return openDeal(lead);
   var app = panel || document.getElementById("kpreg-app");
-  var l = lead || { row:null, date:todayISO(), customer:"", contact:"", phoneEmail:"", funnel:FUNNEL_SOURCES[0],
+  var l = lead || { row:null, nextAction:"Уточнить состав работ",nextActionDate:todayISO(), date:todayISO(), customer:"", contact:"", phoneEmail:"", funnel:FUNNEL_SOURCES[0],
     object:"", essence:"", amount:0, status:STATUS_NAMES[0], lastContact:"", owner:"", comment:"" };
 
   var contact = '<div class="card kp-contact"><div class="kp-passport"><h2>'+esc(l.customer)+'</h2><strong>'+esc(l.contact || "Контактное лицо не указано")+'</strong><span>'+esc(l.phoneEmail || "Телефон или почта не указаны")+'</span><span>'+esc(l.object)+'</span></div></div>';
@@ -1324,7 +1327,7 @@ function renderDetail(lead, isNew, panel){
     + '<label class="field"><span class="lbl">Суть предложения</span><textarea id="k_essence" rows="2">' + esc(l.essence) + '</textarea></label>'
     + '<div class="row3">'
     + '<label class="field"><span class="lbl">Сумма КП, ₽</span><input type="number" id="k_amount" value="' + l.amount + '"></label>'
-    + '<label class="field"><span class="lbl">Статус</span><select id="k_status">' + STATUS_NAMES.map(function(s){ return '<option value="'+esc(s)+'" '+(s===l.status?'selected':'')+'>'+esc(s)+'</option>'; }).join("") + '</select></label>'
+    + '<label class="field"><span class="lbl">Статус</span><select id="k_status">' + STATUS_NAMES.filter(s=>s===l.status || (!STATUS_ARCHIVAL[s] && !["Выиграно","Оплачено"].includes(l.status)) || (!isNew && !STATUS_ARCHIVAL[l.status] && s==="Отказ")).map(function(s){ return '<option value="'+esc(s)+'" '+(s===l.status?'selected':'')+'>'+esc(s==='Согласование условий'?'Подготовка договора':s==='Переговоры'?'Обсуждение':s)+'</option>'; }).join("") + '</select></label>'
     + '<label class="field"><span class="lbl">Кто выставил КП</span><input type="text" id="k_owner" value="' + esc(l.owner) + '"></label>'
     + '</div>'
     + '<label class="field"><span class="lbl">Дата последнего контакта</span><input type="date" id="k_lastContact" value="' + esc(l.lastContact) + '" style="max-width:220px"></label>'
@@ -1332,7 +1335,6 @@ function renderDetail(lead, isNew, panel){
     + '<div id="kp_notice"></div>'
     + '<div class="actions">'
     + '<button class="primary" id="kpSaveBtn">' + (isNew ? "Создать заявку" : "Сохранить изменения") + '</button>'
-    + (isNew ? "" : '<button class="ghost" id="kpTouchBtn">Отметить контакт сегодня</button>')
 
     + (panel ? '<button class="ghost" id="cancelDeal">Отмена</button>' : '<button class="ghost" type="button" onclick="location.hash=\'#/kpreg/\'; window.__subRouters.kpreg();">Отмена</button>')
     + '</div>'
@@ -1378,14 +1380,28 @@ function renderDetail(lead, isNew, panel){
     });
   }
   if (!isNew) showIssuedQuote(app, l);
-  if (!STATUS_ARCHIVAL[l.status]) DealBoard.quick(app,l);
+  if (!isNew && !STATUS_ARCHIVAL[l.status]) DealBoard.quick(app,l);
+  if(panel && STATUS_ARCHIVAL[l.status]){
+    const editor=panel.querySelector("#k_nextAction").closest(".card");
+    editor.querySelector("h2").textContent="Итог сделки";
+    const fields=editor.querySelector(".row2");
+    fields.hidden=true;
+    editor.querySelector("#k_status").addEventListener("change",e=>{
+      fields.hidden=!!STATUS_ARCHIVAL[e.target.value];
+      editor.querySelector("h2").textContent=fields.hidden?"Итог сделки":"Следующее действие";
+      outcome.hidden=!fields.hidden;
+    });
+    const outcome=document.createElement("p");outcome.textContent=l.status;
+    editor.querySelector("h2").after(outcome);
+  }
   if (panel) {
     if(l.threadId){
       const chatLink=document.createElement("a");
       chatLink.className="dd-link";chatLink.textContent="Открыть переписку →";chatLink.href="#/chat?t="+encodeURIComponent(l.threadId);
       app.querySelector(".kp-passport").append(chatLink);
     }
-    mountSale(panel,l,readForm);
+    const flowRequest=MPBC.call("/pipeline/"+l.row);
+    mountSale(panel,l,readForm,flowRequest);
     var right = app.querySelector(".kp-actions-col");
     right.prepend(app.querySelector(".kp-issued"));
     var pipeline=document.createElement("section");
@@ -1401,7 +1417,7 @@ function renderDetail(lead, isNew, panel){
       }
       Object.assign(l,fresh);refreshStatus();
       paintBoard();
-    });
+    },flowRequest);
     var center = document.createElement("div");
     center.className = "kp-mail-col";
     if (mail) center.appendChild(mail);
@@ -1449,8 +1465,8 @@ function renderDetail(lead, isNew, panel){
 
   document.getElementById("kpSaveBtn").onclick = function(){
     var data = readForm();
-    if(data.status==="Отказ" && !STATUS_ARCHIVAL[l.status] && !/Отказ · .+/.test(data.comment||""))return alert("Выберите причину отказа в блоке следующего действия");
-    if(!isNew && !STATUS_ARCHIVAL[data.status] && (!data.nextAction||!data.nextActionDate))return alert("Заполните следующий шаг и срок");
+    if(data.status==="Отказ" && !STATUS_ARCHIVAL[l.status] && (!app.querySelector("#k_reason")?.value || !/Отказ · .+/.test(data.comment||"")))return alert("Выберите причину отказа в блоке следующего действия");
+    if(!STATUS_ARCHIVAL[data.status] && (!data.nextAction||!data.nextActionDate))return alert("Заполните следующий шаг и срок");
     setBusy(true, "Сохраняю…");
     var p = isNew ? callServer("api_kpregCreate", data) : callServer("api_kpregSave", l.row, data);
     p.then(function(res){                                    // остаёмся в заявке: новая — открывается, изменённая — перечитывается
@@ -1477,10 +1493,6 @@ function renderDetail(lead, isNew, panel){
     });
   };
   if (!isNew) {
-    document.getElementById("kpTouchBtn").onclick = function(){
-      document.getElementById("k_lastContact").value = todayISO();
-      refreshStatus();
-    };
     document.getElementById("cancelDeal").onclick=closeDeal;
     document.getElementById("kpDelBtn").onclick = function(){
       if (!confirm('Удалить карточку КП из реестра?\n' + l.customer + ' · ' + (l.object || "") + ' · ' + money(l.amount) + '\nИстория этой заявки будет удалена. Переписка и задачи сохранятся. Отменить удаление нельзя.')) return;
@@ -3096,7 +3108,7 @@ document.addEventListener('DOMContentLoaded', () => { if (sectionForHash(locatio
 #apiModal button{padding:9px 16px;border-radius:8px;font:inherit;cursor:pointer;border:1px solid #b9c4d0;background:var(--card);color:var(--ink)}
 #apiModal button.ok{background:var(--blue);border-color:var(--blue);color:#fff;font-weight:600}
 </style>
-<script src="chat.js?v=20261220orders"></script>
+<script src="chat.js?v=20261220simple"></script>
 <button id="apiGear" title="Настройки подключения" aria-label="Настройки">⚙</button>
 <div id="apiModal"><div class="box">
   <h2>Подключение к таблице</h2>
@@ -3189,7 +3201,7 @@ document.addEventListener('DOMContentLoaded', () => { if (sectionForHash(locatio
 <script src="team.js?v=20261130a"></script>
 <script src="auto.js?v=20261130a"></script>
 <script src="stages.js?v=20261204work"></script>
-<script src="clients.js?v=20261220sale"></script>
+<script src="clients.js?v=20261220simple"></script>
 <script src="pay.js?v=20261204month"></script>
 <script src="ai.js?v=20261204a"></script>
 <script src="kpv.js?v=20261219multi"></script>

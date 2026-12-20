@@ -744,7 +744,7 @@
       var relevant=active.filter(l=>associated.has(l.row));
       host.innerHTML='<h6>Следующее действие</h6><form class="chat-next"><label>Заявка в реестре КП<select required></select></label>'
         +'<label data-new hidden>Заказчик<input type="text"></label><label>Что сделать<textarea rows="2" required placeholder="Например, уточнить решение по КП"></textarea></label>'
-        +'<label>Срок<input type="date"></label><button class="x-btn primary" type="submit">Сохранить в КП</button><small role="status"></small></form>';
+        +'<label>Срок<input required type="date"></label><button class="x-btn primary" type="submit">Сохранить в КП</button><small role="status"></small></form>';
       var form=host.querySelector("form"), pick=form.querySelector("select"), action=form.querySelector("textarea"),
         date=form.querySelector("[type=date]"), name=form.querySelector("[type=text]"), status=form.querySelector("small");
       function option(l){
@@ -778,7 +778,7 @@
           var row=Number(pick.value);
           if(creating){
             var now=new Date(),today=new Date(now-now.getTimezoneOffset()*60000).toISOString().slice(0,10);
-            Object.assign(data,{customer:name.value.trim(),date:today,lastContact:today,status:"Новое обращение",funnel:t.channel==="avito"?"Авито":"Переписка",contact:t.title||"",phoneEmail:t.peer||"",owner:window.MPBC && MPBC.me && MPBC.me.name||""});
+            Object.assign(data,{threadId:t.id,customer:name.value.trim(),date:today,lastContact:today,status:"Новое обращение",funnel:t.channel==="avito"?"Авито":"Переписка",contact:t.title||"",phoneEmail:t.peer||"",owner:window.MPBC && MPBC.me && MPBC.me.name||""});
             var saved=await callServer("api_kpregCreate",data);row=saved.row;
             var l=Object.assign({row:row},data);leads.push(l);pick.add(option(l));pick.value=String(row);fill();
           }else{
@@ -846,7 +846,7 @@
       form.onsubmit=async function(e){
         e.preventDefault();var data=Object.fromEntries(new FormData(form));data.customer=data.customer.trim();if(!data.customer)return;
         var now=new Date(),today=new Date(now-now.getTimezoneOffset()*60000).toISOString().slice(0,10);
-        Object.assign(data,{threadId:t.id,date:today,lastContact:today,status:"Новое обращение",funnel:t.channel==="avito"?"Авито":"Переписка",owner:window.MPBC && MPBC.me && MPBC.me.name||"",comment:"Создано из переписки"});
+        Object.assign(data,{threadId:t.id,nextAction:"Уточнить состав работ",nextActionDate:today,date:today,lastContact:today,status:"Новое обращение",funnel:t.channel==="avito"?"Авито":"Переписка",owner:window.MPBC && MPBC.me && MPBC.me.name||"",comment:"Создано из переписки"});
         var save=form.querySelector("button");save.disabled=true;
         try{
           await callServer("api_kpregCreate",data);
