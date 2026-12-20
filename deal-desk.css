@@ -24,3 +24,14 @@ body:has(#dealDrawer[open]){overflow:hidden}
 #dealDrawer .kp-actions-col .dd-row{gap:5px}
 #dealDrawer .kp-actions-col .tab{font-size:13px;padding:7px 10px}
 @media(max-width:760px){#dealDrawer{padding:0 12px;width:100vw}#dealDrawer #kp-work-detail{grid-template-columns:minmax(0,1fr)}#dealDrawer .dd-head strong{order:5;flex-basis:100%}#dealDrawer .dd-nav{gap:4px}#dealDrawer .tab{font-size:12px;padding:7px}}
+
+#kpreg-app .wrap2.dd-compact{padding-top:8px!important;margin-top:0!important}
+#kpreg-app .dd-menu{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 8px}
+#kpreg-app .dd-menu .tabs{display:flex;flex-flow:row nowrap;gap:4px;margin:0 auto 0 0;width:auto}
+#kpreg-app .dd-menu button{white-space:nowrap;width:auto}
+#kpreg-app #dealBoard .toolbar{margin:0;gap:8px}
+#kpreg-app #dealBoard .dd-board{margin-top:8px}
+#dealDrawer .dd-sale:not(:empty){margin-top:12px}
+#dealDrawer .dd-sale form{display:grid;gap:8px}
+#dealDrawer .dd-sale select{margin-top:6px;width:100%}
+@media(max-width:600px){#kpreg-app .dd-menu button{padding:8px;font-size:12px}#kpreg-app .dd-menu{gap:4px}#kpreg-app #dealBoard .toolbar{grid-template-columns:repeat(2,minmax(0,1fr))}#dealBoard .toolbar input{grid-column:1/-1}}

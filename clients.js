@@ -152,8 +152,8 @@
   function shell(title, sub, extra, body) { return U.head(title, sub, extra || "") + '<div class="wrap">' + body + "</div>"; }
   function render() {
     var el = $("clients-app");
-    el.innerHTML = shell("Клиенты", "Единая карточка заказчика: заявки, договоры, задачи, КП и переписка — вместе", "", '<div class="x-empty">Загрузка…</div>');
-    load(false).then(function () { paint(); }).catch(function (e) { el.innerHTML = shell("Клиенты", "", "", '<div class="x-panel"><div class="x-empty">Не удалось загрузить данные: ' + E(e) + "</div></div>"); });
+    el.innerHTML = shell("Реестр клиентов", "Единая карточка заказчика: заявки, договоры, задачи, КП и переписка — вместе", "", '<div class="x-empty">Загрузка…</div>');
+    load(false).then(function () { paint(); }).catch(function (e) { el.innerHTML = shell("Реестр клиентов", "", "", '<div class="x-panel"><div class="x-empty">Не удалось загрузить данные: ' + E(e) + "</div></div>"); });
   }
   function paint() {
     var r = route();
@@ -188,7 +188,7 @@
   function paintMain(sel) {
     var el = $("clients-app"), list = filtered(), nd = S.dups.length;
     if (!sel && list.length) sel = list[0];
-    el.innerHTML = shell("Клиенты", "Единая карточка заказчика: заявки, договоры, задачи, КП и переписка — вместе", '<button class="x-btn accent" id="clNewTop">' + ic("plus") + "Новый клиент</button>",
+    el.innerHTML = shell("Реестр клиентов", "Единая карточка заказчика: заявки, договоры, задачи, КП и переписка — вместе", '<button class="x-btn accent" id="clNewTop">' + ic("plus") + "Новый клиент</button>",
       '<div class="cl2"><div class="x-panel cl2-left"><div class="cl2-top"><label class="cl2-search">' + ic("search") + '<input id="clQ" placeholder="Название, ИНН или телефон…" value="' + E(S.q) + '"></label>'
       + '<div class="cl2-chips">' + [["all", "Все", S.list.length], ["work", "В работе", S.list.filter(function (c) { return c.open.length || c.live.length; }).length], ["inn", "С ИНН", S.list.filter(function (c) { return c.inn; }).length], ["noinn", "Без ИНН", S.list.filter(function (c) { return !c.inn; }).length], ["dups", "Дубли", nd]].map(function (x) { return '<button data-f="' + x[0] + '" class="' + (S.f === x[0] ? "on" : "") + '">' + x[1] + ' <i>' + x[2] + "</i></button>"; }).join("")
       + '</div><select id="clSort" class="cl2-sort"><option value="act"' + (S.sort === "act" ? " selected" : "") + '>По активности</option><option value="name"' + (S.sort === "name" ? " selected" : "") + '>По названию А–Я</option><option value="sum"' + (S.sort === "sum" ? " selected" : "") + '>По сумме</option></select></div>'

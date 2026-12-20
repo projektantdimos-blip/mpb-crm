@@ -344,9 +344,7 @@ textarea{resize:vertical;min-height:64px}
 <div class="main">
 <div class="subnavM" id="subnavM"></div>
 <div id="tasks-app"><div class="loading">Загрузка…</div></div>
-<section id="sales-workspace" hidden><header class="top"><div class="brand"><div><h1>Клиенты и КП</h1></div></div></header>
-<nav class="toolbar" aria-label="Клиенты и КП" style="margin:12px 24px"><div class="tabs"><a class="tab" href="#/kpreg/">Все КП</a><a class="tab" href="#/clients">Все клиенты</a></div></nav>
-<div id="kpreg-app" style="display:none"></div><div id="clients-app" style="display:none"></div></section>
+<div id="kpreg-app" style="display:none"></div><div id="clients-app" style="display:none"></div>
 <div id="kpc-app" class="kpc-scope" style="display:none"></div>
 <div id="chat-app" style="display:none"></div>
 <div id="dash-app" style="display:none"></div>
@@ -905,7 +903,7 @@ function renderTopNav(){
   var sub = '<div class="sub">'+b("#/kpc","calc","Конструктор КП",cur==="kpc")+b("#/contracts","file","Договоры",cur==="contracts")+'</div>';
   document.getElementById("topnav").innerHTML =
     '<div class="nav-label">Работа</div>' + b("#/","tasks","Задачи",pa==="tasks") + b("#/my","bell","Мои задачи",pa==="my") + b("#/supplies","layers","Поставки оборудования",pa==="supplies")
-    + '<div class="nav-label">Клиенты и продажи</div>' + b("#/kpreg/","users","Клиенты и КП",pa==="clients" || pa==="commerce") + (pa==="commerce" || pa==="clients" ? sub : "") + b("#/to","wrench","ТО МПБ",pa==="to") + (window.MPBC && MPBC.me && MPBC.me.role === "admin" ? b("#/pay","wallet","Реестр оплат",pa==="pay") : "")
+    + '<div class="nav-label">Клиенты и продажи</div>' + b("#/kpreg/","file","Реестр КП",cur==="kpreg") + b("#/clients","users","Реестр клиентов",pa==="clients") + (pa==="commerce" || pa==="clients" ? sub : "") + b("#/to","wrench","ТО МПБ",pa==="to") + (window.MPBC && MPBC.me && MPBC.me.role === "admin" ? b("#/pay","wallet","Реестр оплат",pa==="pay") : "")
     + '<div class="nav-label">Общение</div>' + b("#/team","team","Команда",pa==="team") + b("#/chat","chat","Переписка",pa==="chat")
     + '<button data-notif="1">'+icon("bell")+'<span>Уведомления</span></button>'
     + '<div class="nav-label">Система</div>' + b("#/auto","zap","Автоматизация",pa==="auto") + b("#/stages","layers","Этапы и сроки",pa==="stages") + b("#/log","history","Журнал изменений",pa==="log") + b("#/me","user","Личный кабинет",pa==="me");
@@ -913,8 +911,8 @@ function renderTopNav(){
   document.getElementById("bottomnav").innerHTML =
     bn("#/","tasks","Задачи",pa==="tasks") + bn("#/team","team","Команда",pa==="team") + bn("#/chat","chat","Переписка",pa==="chat")
     + '<button data-more="1">'+icon("menu")+'Ещё</button>';
-  document.getElementById("subnavM").innerHTML = (pa==="commerce" || pa==="clients")
-    ? [["#/kpreg/","Клиенты и КП","kpreg"],["#/kpc","Конструктор КП","kpc"],["#/contracts","Договоры","contracts"]].map(function(x){ return '<button data-goto="'+x[0]+'" class="tab '+(cur===x[2]?"active":"")+'">'+x[1]+'</button>'; }).join("")
+  document.getElementById("subnavM").innerHTML = (pa==="commerce" && cur!=="kpreg")
+    ? [["#/kpreg/","Реестр КП","kpreg"],["#/clients","Реестр клиентов","clients"],["#/kpc","Конструктор КП","kpc"],["#/contracts","Договоры","contracts"]].map(function(x){ return '<button data-goto="'+x[0]+'" class="tab '+(cur===x[2]?"active":"")+'">'+x[1]+'</button>'; }).join("")
     : "";
   document.querySelectorAll("#topnav button[data-goto], #bottomnav button[data-goto], #subnavM button").forEach(function(btn){
     btn.onclick = function(){ location.hash = btn.dataset.goto; };
@@ -1010,13 +1008,6 @@ function globalRouter(){
   renderTopNav();
   var sec = sectionForHash(location.hash);
   document.getElementById("tasks-app").style.display = (sec === "tasks") ? "block" : "none";
-  var workspace = document.getElementById("sales-workspace");
-  workspace.hidden = sec !== "kpreg" && sec !== "clients";
-  workspace.querySelectorAll("nav .tab").forEach(function(tab){
-    var active = tab.hash === (sec === "clients" ? "#/clients" : "#/kpreg/");
-    tab.classList.toggle("active", active);
-    if(active) tab.setAttribute("aria-current","page"); else tab.removeAttribute("aria-current");
-  });
   document.getElementById("kpreg-app").style.display = (sec === "kpreg") ? "block" : "none";
   document.getElementById("kpc-app").style.display = (sec === "kpc") ? "block" : "none";
   if (sec === "kpc" && window.__kpcInit) window.__kpcInit();
@@ -1069,9 +1060,9 @@ globalRouter();
 #kpreg-app .kp-flow button{margin:4px 4px 0 0}
 #kpreg-app .kp-flow [role=status]{color:var(--blue)}
 </style>
-<link rel="stylesheet" href="deal-desk.css?v=20261220drawer">
+<link rel="stylesheet" href="deal-desk.css?v=20261220sale">
 <script src="deal-desk.js?v=20261220"></script>
-<script src="deal-board.js?v=20261220drawer"></script>
+<script src="deal-board.js?v=20261220sale"></script>
 <script src="pipeline.js?v=20261204hints"></script>
 <script>
 (function(){
@@ -1157,7 +1148,7 @@ function header(showBack){
 }
 
 function renderListLoading(){
-  document.getElementById("kpreg-app").innerHTML = header(false) + '<div class="wrap2"><div class="loading">Загружаю реестр из таблицы…</div></div>';
+  document.getElementById("kpreg-app").innerHTML = '<div class="wrap2"><div class="loading">Загружаю КП…</div></div>';
 }
 function renderDetailLoading(){
   document.getElementById("kpreg-app").innerHTML = header(true) + '<div class="wrap2"><div class="loading">Загружаю заявку…</div></div>';
@@ -1168,10 +1159,11 @@ var listFilter = { scope: "active", funnel: "Все" };
 function renderList(){
   const app=document.getElementById("kpreg-app");
   const archive=listFilter.scope==="archive";
-  app.innerHTML=header(false)+'<div class="wrap2"><div class="toolbar"><button class="tab" id="dealActive">Канбан</button><button class="tab" id="dealArchive">Архив</button><button class="primary" id="newDeal">+ Новая заявка</button></div><div id="dealBoard"></div></div>';
+  app.innerHTML='<div class="wrap2 dd-compact"><div class="dd-menu"><div class="tabs"><button class="tab" id="dealActive">Канбан</button><button class="tab" id="dealArchive">Архив</button></div><button class="ghost" id="dealReload" aria-label="Обновить" title="Обновить">↻</button><button class="primary" id="newDeal">+ Новая заявка</button></div><div id="dealBoard"></div></div>';
   document.getElementById(archive?"dealArchive":"dealActive").classList.add("active");
   document.getElementById("dealActive").onclick=()=>{listFilter.scope="active";renderList()};
   document.getElementById("dealArchive").onclick=()=>{listFilter.scope="archive";renderList()};
+  document.getElementById("dealReload").onclick=()=>callServer("api_kpregList").then(leads=>{cache.leads=leads;paintBoard()}).catch(e=>alert(String(e)));
   document.getElementById("newDeal").onclick=()=>location.hash="#/kpreg/new";
   paintBoard();
 }
@@ -1203,6 +1195,52 @@ window.addEventListener("hashchange",()=>{
   const dialog=document.getElementById("dealDrawer");
   if(dialog && !location.hash.startsWith("#/kpreg/lead/")){dialog.close();dialog.remove()}
 });
+function mountSale(panel,lead,readForm){
+  const area=document.createElement("div");
+  area.className="dd-sale";
+  panel.querySelector(".kp-contact").appendChild(area);
+  const endpoint="/pipeline/"+lead.row;
+  MPBC.call(endpoint).then(flow=>{
+    if(!area.isConnected)return;
+    if(flow.task){
+      area.innerHTML='<a class="dd-link" href="#/task/'+Number(flow.task)+'">Открыть задачу № '+Number(flow.task)+' →</a>';
+      return;
+    }
+    if(STATUS_ARCHIVAL[lead.status])return;
+    area.innerHTML='<button class="primary" type="button" data-sold>Продано · создать задачу</button>';
+    const start=area.firstChild;
+    start.onclick=()=>{
+      const f=document.createElement("form");
+      const names=window.MPBS?.poolNames()||[];
+      f.innerHTML='<label>Вид работы<select required name="workType">'+(names.length===1?'':'<option value="">Выберите вид работы</option>')+names.map(n=>'<option>'+esc(n)+'</option>').join("")+'</select></label>'+
+        '<small>Сохраним данные заказчика и комментарий. КП перейдёт в архив со статусом «Выиграно». Оплата и сдача работ останутся открытыми.</small>'+
+        '<div class="dd-row"><button type="submit" class="primary">Создать задачу</button><button type="button" class="ghost">Отмена</button></div><div role="status"></div>';
+      start.hidden=true;area.appendChild(f);
+      const cancel=f.querySelector(".ghost"),submit=f.querySelector(".primary");
+      cancel.onclick=()=>{f.remove();start.hidden=false};
+      f.onsubmit=async e=>{
+        e.preventDefault();
+        if(submit.disabled)return;
+        const edits=readForm();
+        if(!edits.customer){f.lastChild.textContent="Укажите заказчика в данных заявки.";return}
+        const original={};
+        for(const key of ["customer","object","contact","phoneEmail","owner","essence","amount","comment","funnel"])original[key]=lead[key];
+        submit.disabled=cancel.disabled=true;
+        try{
+          const result=await MPBC.call(endpoint,{body:{action:"sell",expected:flow.stage,work_type:f.elements.workType.value,original,edits}});
+          Object.assign(lead,result.lead);
+          if(window.MPBK)MPBK.invalidate();
+          if(!area.isConnected)return;
+          closeDeal();
+          location.hash="#/task/"+result.flow.task;
+        }catch(error){
+          f.lastChild.textContent=String(error.message||error);
+          submit.disabled=cancel.disabled=false;
+        }
+      };
+    };
+  }).catch(()=>{area.textContent="Не удалось проверить связанную задачу. Обновите карточку."});
+}
 function openDeal(lead){
   if(!document.getElementById("dealBoard")){
     listFilter.scope=computeLead(lead).archived?"archive":"active";
@@ -1347,6 +1385,7 @@ function renderDetail(lead, isNew, panel){
       chatLink.className="dd-link";chatLink.textContent="Открыть переписку →";chatLink.href="#/chat?t="+encodeURIComponent(l.threadId);
       app.querySelector(".kp-passport").append(chatLink);
     }
+    mountSale(panel,l,readForm);
     var right = app.querySelector(".kp-actions-col");
     right.prepend(app.querySelector(".kp-issued"));
     var pipeline=document.createElement("section");
@@ -3146,11 +3185,11 @@ document.addEventListener('DOMContentLoaded', () => { if (sectionForHash(locatio
 </script>
 <script src="crm.js?v=20261204a"></script>
 <script>["login","logout","ready"].forEach(function(event){MPBC.on(event,function(){renderSupplies(sectionForHash(location.hash)==="supplies" && !isEngineer());});});</script>
-<script src="extras.js?v=20261204pay"></script>
+<script src="extras.js?v=20261220sale"></script>
 <script src="team.js?v=20261130a"></script>
 <script src="auto.js?v=20261130a"></script>
 <script src="stages.js?v=20261204work"></script>
-<script src="clients.js?v=20261220orders"></script>
+<script src="clients.js?v=20261220sale"></script>
 <script src="pay.js?v=20261204month"></script>
 <script src="ai.js?v=20261204a"></script>
 <script src="kpv.js?v=20261219multi"></script>

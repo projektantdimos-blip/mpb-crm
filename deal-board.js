@@ -39,8 +39,8 @@ window.DealBoard=(()=>{
  function quick(panel,l){
    const el=document.createElement('div');el.className='dd-row';
    panel.querySelector('#k_nextAction').closest('.row2').before(el);
-   const actions=['Не ответил','КП получили','Думают','Пересчёт','Дорого','Согласовано','Отказ'];
-   const tasks=['Повторить звонок','Получить обратную связь','Уточнить решение','Подготовить новый расчёт','Обсудить смету','Подготовить договор',''];
+   const actions=['Не ответил','Думают','Пересчёт','Дорого','Согласовано','Отказ'];
+   const tasks=['Повторить звонок','Уточнить решение','Подготовить новый расчёт','Обсудить смету','Подготовить договор',''];
    el.innerHTML=actions.map(a=>'<button type="button" class="tab">'+a+'</button>').join('')+'<select hidden><option value="">Причина отказа</option>'+['Цена','Сроки','Выбрали конкурента','Нет бюджета','Отмена работ','Нет связи','Другое'].map(x=>'<option>'+x+'</option>').join('')+'</select>';
    let reason=el.querySelector('select'),field=k=>panel.querySelector('#k_'+k),last='';
    function result(value){
@@ -56,14 +56,14 @@ window.DealBoard=(()=>{
    });
    el.querySelectorAll('button').forEach((b,i)=>b.onclick=()=>{
      el.querySelectorAll('button').forEach(btn=>btn.classList.toggle('active',btn===b));
-     reason.hidden=i!==6;
-     field('status').value=i===6?'Отказ':i===5?statuses[2]:i>=2?statuses[1]:l.status;
+     reason.hidden=i!==5;
+     field('status').value=i===5?'Отказ':i===4?statuses[2]:i>=1?statuses[1]:l.status;
      field('nextAction').value=tasks[i];
-     let d=new Date();d.setDate(d.getDate()+(i===2?3:1));field('nextActionDate').value=i===6?'':d.toLocaleDateString('sv-SE');
+     let d=new Date();d.setDate(d.getDate()+(i===1?3:1));field('nextActionDate').value=i===5?'':d.toLocaleDateString('sv-SE');
      field('lastContact').value=i===0?l.lastContact||'':today();
      reason.value='';
      field('status').dispatchEvent(new Event('change'));
-     result(i===6?'':actions[i]);
+     result(i===5?'':actions[i]);
    });
  }
  return {draw,quick}
