@@ -1048,7 +1048,18 @@ globalRouter();
 </script>
 <style>
 .manager-hint{margin:4px 0 12px;font-size:.85rem}.manager-hint summary{color:var(--blue);cursor:pointer;width:fit-content}.manager-hint p{background:var(--blue-l,#edf4fa);padding:9px 12px;border-radius:7px}.manager-hint em{display:block;margin-top:3px}.handoff-check{border:1px solid var(--line);border-radius:8px;margin:12px 0;padding:10px 12px}.handoff-check legend{font-weight:600}.handoff-check small{display:block;margin-left:20px}.kp-flow button:disabled{opacity:.55}
-#pay-app .pay-period{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}#pay-app .pay-period small,#pay-app .pay-period b{display:block}#pay-app .pay-period b::first-letter{text-transform:uppercase}#payMonth{font:inherit;padding:5px;border:1px solid var(--line);border-radius:8px;max-width:100%}
+#pay-app .pay-sync,#pay-app .pay-empty{margin:0 0 12px;color:var(--muted);font-size:.85rem}
+#pay-app .pay-empty{margin:10px 0 0}
+#pay-app .pay-heading{display:flex;align-items:center;justify-content:space-between;gap:6px 12px;flex-wrap:wrap;margin-bottom:8px}
+#pay-app .pay-heading h3{margin:0}
+#pay-app .pay-heading span{display:inline-block;margin-left:4px;padding:2px 8px;border-radius:20px;font-size:.8rem;color:var(--blue);background:var(--blue-l,#edf4fa)}
+#pay-app .pay-heading b{font-variant-numeric:tabular-nums;white-space:nowrap}
+#pay-app .pay-t td{overflow-wrap:anywhere}
+#pay-app .pay-t .pay-date{white-space:nowrap}
+#pay-app .pay-t tr:last-child td{border-bottom:0}
+#pay-app .pay-t a{display:block;color:var(--blue);margin-top:3px}
+#payMonth{font:inherit;font-size:.88rem;color:var(--ink);background:var(--card);padding:6px 10px;border:1px solid var(--line);border-radius:8px;max-width:100%}
+@media(max-width:760px){#pay-app .x-panel.pad{padding:16px}#pay-app .pay-t td{padding-left:0;padding-right:0}#pay-app .pay-t td:empty{display:none}}
 #payInline .x-field label{display:grid;gap:4px;margin:8px 0}#payInline [hidden]{display:none}#pay-app .x-panel{overflow-x:auto;margin-bottom:12px}#payInline .x-seg{flex-wrap:wrap}
 #kpreg-app .kp-flow .flow-track{display:flex;gap:4px;margin:10px 0}
 #kpreg-app .kp-flow .flow-track span{height:5px;border-radius:4px;background:var(--line,#dbe4ed);flex:1}
@@ -3202,7 +3213,7 @@ document.addEventListener('DOMContentLoaded', () => { if (sectionForHash(locatio
 <script src="auto.js?v=20261130a"></script>
 <script src="stages.js?v=20261204work"></script>
 <script src="clients.js?v=20261220simple"></script>
-<script src="pay.js?v=20261204month"></script>
+<script src="pay.js?v=20261222week"></script>
 <script src="ai.js?v=20261204a"></script>
 <script src="kpv.js?v=20261219multi"></script>
 
