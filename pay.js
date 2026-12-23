@@ -122,10 +122,100 @@
       + (editable ? "<td>" + (open ? '<button class="x-btn ghost" data-fix="' + E(r.ref) + '">Разнести</button>' : "") + "</td>" : "") + "</tr>";
   }
 
+  function searchText(value) {
+    return value.toLowerCase().replace(/ё/g, "е").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+  }
+
+  function taskPicker(tasks, onSelect) {
+    const input = $("fxTaskSearch"), list = $("fxTaskList"), detail = $("fxTaskDetail");
+    const choices = tasks.map(t => {
+      const title = t.title || t.customer || t.name || t.workType || "Задача";
+      const info = [t.title && (t.customer || t.name), t.customer && t.contractNo, t.workType !== title && t.workType];
+      return {
+        row: t.row, label: "№ " + t.row + " · " + title, detail: info.filter(Boolean).join(" · "),
+        text: searchText([t.row, t.title, t.name, t.customer, t.contractNo, t.workType].join(" "))
+      };
+    });
+    let matches, active, selected;
+
+    function close() {
+      list.hidden = true;
+      input.setAttribute("aria-expanded", "false");
+      input.removeAttribute("aria-activedescendant");
+    }
+    function highlight(index) {
+      if (active >= 0) list.children[active].setAttribute("aria-selected", "false");
+      active = index;
+      const option = list.children[active];
+      if (!option) return;
+      option.setAttribute("aria-selected", "true");
+      input.setAttribute("aria-activedescendant", option.id);
+      option.scrollIntoView({block:"nearest"});
+    }
+    function show() {
+      const words = selected ? [] : searchText(input.value).split(" ");
+      matches = choices.filter(t => words.every(word => t.text.includes(word)));
+      list.innerHTML = matches.map((t, i) =>
+        '<div role="option" aria-selected="false" id="fxOpt' + i + '" data-index="' + i + '">' +
+        '<b>' + E(t.label) + '</b><small>' + E(t.detail) + '</small></div>'
+      ).join("") || '<div class="pay-empty">' + (choices.length ? "Задачи не найдены" : "Нет задач") + '</div>';
+      list.hidden = false;
+      list.scrollTop = 0;
+      input.setAttribute("aria-expanded", "true");
+      input.removeAttribute("aria-activedescendant");
+      active = -1;
+      if (selected) {
+        input.select();
+        highlight(matches.indexOf(selected));
+      }
+    }
+    function choose(index) {
+      selected = matches[index];
+      input.value = selected.label;
+      detail.textContent = selected.detail;
+      close();
+      onSelect(selected.row);
+    }
+    input.onfocus = show;
+    input.onclick = () => {
+      if (list.hidden) show();
+      else if (selected) input.select();
+    };
+    input.oninput = () => {
+      selected = null;
+      detail.textContent = "";
+      onSelect(null);
+      show();
+    };
+    input.onblur = e => {
+      // Не сдвигаем кнопки под указателем между нажатием и отпусканием мыши.
+      if (e.relatedTarget !== $("fxCancel") && e.relatedTarget !== $("fxGo")) close();
+    };
+    list.onmousedown = e => e.preventDefault(); // Оставляем фокус в поиске до выбора строки.
+    list.onclick = e => {
+      const option = e.target.closest("[data-index]");
+      if (option) choose(+option.dataset.index);
+    };
+    input.onkeydown = e => {
+      if (e.isComposing) return;
+      if (e.key === "Escape") { e.preventDefault(); close(); return; }
+      if (e.key === "Enter" && !list.hidden) {
+        e.preventDefault();
+        if (active >= 0 || matches.length === 1) choose(Math.max(active, 0));
+      }
+      if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+      e.preventDefault();
+      if (list.hidden) show();
+      if (!matches.length) return;
+      const last = matches.length - 1;
+      if (e.key === "ArrowDown") highlight(Math.min(active + 1, last));
+      else highlight(active < 0 ? last : Math.max(active - 1, 0));
+    };
+  }
+
   function fix(r, line) {
     var d = S.data;
     var objs = d.to_objects.map(function (o) { return '<option value="' + o.id + '">' + E(o.name) + (o.cost ? " · " + money(o.cost) : "") + "</option>"; }).join("");
-    var tasks = d.tasks.map(function (t) { return '<option value="' + t.row + '">' + E('№ '+t.row+' · '+t.name+' · '+t.workType) + "</option>"; }).join("");
     if($("payInline"))$("payInline").remove();
     const tr=document.createElement("tr");tr.id="payInline";
     const v=document.createElement("td");v.colSpan=6;tr.append(v);line.after(tr);
@@ -133,21 +223,46 @@
       + '<div class="x-seg" id="fxK"><button data-k="task" class="on">Выбрать задачу</button><button data-k="new_task">Создать задачу из оплаты</button><button data-k="to">ТО МПБ</button><button data-k="ignore">Не по работам</button></div>'
       + '<div id="fxTo" hidden><div class="x-field"><label>Объект ТО</label><select id="fxObj">' + (objs || "<option value=\"\">Нет объектов ТО</option>") + '</select></div><label class="x-sub">Месяцы оплаты (' + String(r.date).slice(0, 4) + ")</label><div class=\"pay-months\">"
       + MON.map(function (m, i) { return '<label><input type="checkbox" value="' + (i + 1) + '">' + m + "</label>"; }).join("") + "</div></div>"
-      +  '<div id="fxTask"><div class="x-field"><label>Задача</label><select id="fxRow"><option value="">Выберите задачу</option>' + (tasks || "<option value=\"\">Нет задач</option>") + "</select></div><p class=\"x-sub\">В комментарий задачи допишется строка об оплате, заявка заказчика в реестре КП получит статус «Оплачено».</p></div>"
+      + '<div id="fxTask"><div class="x-field"><label for="fxTaskSearch">Выберите задачу</label>'
+      + '<input id="fxTaskSearch" type="search" role="combobox" autocomplete="off" aria-autocomplete="list" aria-expanded="false" aria-controls="fxTaskList" placeholder="Название, заказчик или № договора">'
+      + '<div id="fxTaskList" role="listbox" aria-label="Задачи" hidden></div><small id="fxTaskDetail"></small></div>'
+      + '<p class="x-sub">В комментарий задачи допишется строка об оплате, заявка заказчика в реестре КП получит статус «Оплачено».</p></div>'
       + '<div id="fxNew" hidden class="x-field"><label>Заказчик<input id="fxCustomer" value="'+E(r.payer)+'"></label><label>Наименование работы<input id="fxTitle" value="'+E(r.purpose)+'"></label><label>Вид работы<select id="fxWork">'+d.work_types.map(w=>'<option>'+E(w)+'</option>').join('')+'</select></label><label>Номер договора<input id="fxContract" value="'+E(r.contract || ((r.purpose||'').match(/договор[ау]?\s*(?:№|N)?\s*([А-ЯA-Z0-9][А-ЯA-Z0-9/–-]*\d[А-ЯA-Z0-9/–-]*|\d+)/i)||[])[1] || '')+'"></label><label>Договор PDF · при наличии<input id="fxPdf" type="file" accept=".pdf,application/pdf"></label></div>'
       + '<div id="fxIgn" hidden><p class="x-sub">Платёж останется в общем списке с пометкой «Не по работам» и исчезнет из неразобранных.</p></div>'
       + '<div class="x-err" id="fxErr"></div><div class="x-row"><button class="x-btn ghost" id="fxCancel">Отмена</button><button class="x-btn primary" id="fxGo">Разнести оплату</button></div>';
     $("fxCancel").onclick=()=>tr.remove();
-    var kind = "task";
-    v.querySelectorAll("#fxK button").forEach(function (b) {
-      b.onclick = function () { kind = b.dataset.k; $("fxNew").hidden=kind!=="new_task";$("fxGo").textContent=kind==="new_task"?"Создать задачу и разнести оплату":"Разнести оплату"; v.querySelectorAll("#fxK button").forEach(function (x) { x.classList.toggle("on", x === b); }); $("fxTo").hidden = kind !== "to"; $("fxTask").hidden = kind !== "task"; $("fxIgn").hidden = kind !== "ignore"; };
+    let kind = "task", taskRow = null, saving = false;
+    const go = $("fxGo"), err = $("fxErr");
+    function updateButton() {
+      go.disabled = saving || (kind === "task" && !taskRow);
+    }
+    taskPicker(d.tasks, row => {
+      taskRow = row;
+      err.textContent = "";
+      updateButton();
     });
-    $("fxGo").onclick = async function () {
-      const go=this,err=$("fxErr");go.disabled=true;err.textContent="";
+    updateButton();
+    v.querySelectorAll("#fxK button").forEach(function (b) {
+      b.onclick = function () {
+        kind = b.dataset.k;
+        $("fxNew").hidden = kind !== "new_task";
+        $("fxTo").hidden = kind !== "to";
+        $("fxTask").hidden = kind !== "task";
+        $("fxIgn").hidden = kind !== "ignore";
+        go.textContent = kind === "new_task" ? "Создать задачу и разнести оплату" : "Разнести оплату";
+        v.querySelectorAll("#fxK button").forEach(x => x.classList.toggle("on", x === b));
+        err.textContent = "";
+        updateButton();
+        if (kind === "task") $("fxTaskSearch").focus();
+      };
+    });
+    go.onclick = async function () {
+      if (go.disabled) return;
+      saving = true; updateButton(); err.textContent = "";
       try {
       var body = { ref: r.ref, kind: kind };
       if (kind === "to") { body.obj = +$("fxObj").value || 0; body.months = [].map.call(v.querySelectorAll(".pay-months input:checked"), function (x) { return +x.value; }); }
-      if (kind === "task") body.task = +$("fxRow").value || 0;
+      if (kind === "task") body.task = taskRow;
       if(kind==="new_task"){
         Object.assign(body,{customer:$("fxCustomer").value.trim(),title:$("fxTitle").value.trim(),work_type:$("fxWork").value,contract_no:$("fxContract").value.trim()});
         if(!body.title || !body.customer || !body.work_type)throw Error("Укажите заказчика, работу и цепочку");
@@ -159,7 +274,7 @@
         }
       }
       S.data=await C.call("/onec/assign",{body:body});paint();U.toast(kind==="new_task"?"Задача создана, оплата разнесена":"Оплата разнесена");
-      }catch(e){err.textContent=String(e.message||e);go.disabled=false;}
+      }catch(e){err.textContent=String(e.message||e);saving=false;updateButton();}
     };
   }
 

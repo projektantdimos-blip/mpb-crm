@@ -1061,6 +1061,12 @@ globalRouter();
 #payMonth{font:inherit;font-size:.88rem;color:var(--ink);background:var(--card);padding:6px 10px;border:1px solid var(--line);border-radius:8px;max-width:100%}
 @media(max-width:760px){#pay-app .x-panel.pad{padding:16px}#pay-app .pay-t td{padding-left:0;padding-right:0}#pay-app .pay-t td:empty{display:none}}
 #payInline .x-field label{display:grid;gap:4px;margin:8px 0}#payInline [hidden]{display:none}#pay-app .x-panel{overflow-x:auto;margin-bottom:12px}#payInline .x-seg{flex-wrap:wrap}
+#fxTaskList{max-height:min(32vh,260px);overflow-y:auto;overscroll-behavior:contain;border:1px solid var(--line);border-radius:12px;background:var(--card)}
+#fxTaskList [role=option]{padding:10px 14px;cursor:pointer;overflow-wrap:anywhere}
+#fxTaskList [role=option]+[role=option]{border-top:1px solid var(--line)}
+#fxTaskList [role=option]:hover,#fxTaskList [aria-selected=true]{background:var(--blue-l);color:var(--blue)}
+#pay-app #fxTaskList .pay-empty{margin:0;padding:12px 14px}
+#pay-app #fxTaskDetail:empty{display:none}
 #kpreg-app .kp-flow .flow-track{display:flex;gap:4px;margin:10px 0}
 #kpreg-app .kp-flow .flow-track span{height:5px;border-radius:4px;background:var(--line,#dbe4ed);flex:1}
 #kpreg-app .kp-flow .flow-track .done{background:#75a7bd}
@@ -3213,7 +3219,7 @@ document.addEventListener('DOMContentLoaded', () => { if (sectionForHash(locatio
 <script src="auto.js?v=20261130a"></script>
 <script src="stages.js?v=20261204work"></script>
 <script src="clients.js?v=20261220simple"></script>
-<script src="pay.js?v=20261222week"></script>
+<script src="pay.js?v=20261223search"></script>
 <script src="ai.js?v=20261204a"></script>
 <script src="kpv.js?v=20261219multi"></script>
 
