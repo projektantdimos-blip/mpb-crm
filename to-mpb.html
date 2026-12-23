@@ -1163,7 +1163,11 @@ var planWeek=mondayIso(new Date()), planPick={d:-1,s:-1,t:"to",mode:"reg"};
 function p2n(n){return (n<10?"0":"")+n}
 function parseIso(s){var p=String(s).split("-");return new Date(+p[0],+p[1]-1,+p[2])}
 function mondayIso(d){var x=new Date(d);x.setHours(0,0,0,0);x.setDate(x.getDate()-((x.getDay()+6)%7));return x.getFullYear()+"-"+p2n(x.getMonth()+1)+"-"+p2n(x.getDate())}
-function planSpec(){return me.role==="spec"?me.name:($("specf").value||(data.specialists[0]||{}).name||"")}
+function defaultToEngineer(){
+  var engineer=data.specialists.find(function(s){return s.name==="Максим"});
+  return engineer?engineer.name:"";
+}
+function planSpec(){return me.role==="spec"?me.name:($("specf").value||defaultToEngineer()||(data.specialists[0]||{}).name||"")}
 function planWeekDays(week){
   var m=parseIso(week||planWeek),out=[];
   for(var i=0;i<5;i++){var d=new Date(m);d.setDate(m.getDate()+i);out.push({name:PLAN_DN[i],label:p2n(d.getDate())+"."+p2n(d.getMonth()+1)});}
@@ -1685,7 +1689,10 @@ $("view").addEventListener("click",function(e){
     return;
   }
   if(t.id==="add"){
-    var no={id:Date.now(),name:"Новый заказчик",address:"",kind:"СПС.СОУЭ",spec:"",client:"",code:"",ppkp:"",entry:"",journal:"",instr:"",note:"",contract:"",signed:"",period:"Месяц",first:1,cost:0,years:{}};
+    var no={id:Date.now(),name:"Новый заказчик",address:"",kind:"СПС.СОУЭ",spec:defaultToEngineer(),client:"",code:"",ppkp:"",entry:"",journal:"",instr:"",note:"",contract:"",signed:"",period:"Месяц",first:1,cost:0,years:{}};
+    // Фильтры предыдущего поиска не должны скрывать новую строку.
+    $("q").value="";
+    if($("specf").value!==no.spec)$("specf").value="";
     data.objects.push(no);op({k:"objAdd",obj:no});render();return}
   if(t.id==="addspec"){var s0={name:uniqSpecName(),phone:""};data.specialists.push(s0);op({k:"specAdd",name:s0.name,phone:""});fillSpecs();render();return}
   if(t.dataset.setpin){
