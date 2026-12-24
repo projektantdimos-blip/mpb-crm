@@ -260,12 +260,11 @@
       if (r.kind === "ai" || !!r.archived !== S.archView) return false;
       if (q) return r.kind === "chan" && roomNameKey(r.name).includes(q);
       return tab === "all" || tab === r.kind;
-    });
-    var fresh = rooms.filter(function (r) { return r.unread > 0; }).sort(function (a, b) {
+    }).sort(function (a, b) {
       return (b.last ? b.last.ts : 0) - (a.last ? a.last.ts : 0) || (b.last_id || 0) - (a.last_id || 0);
     });
-    var channels = rooms.filter(function (r) { return r.kind === "chan" && !r.unread; });
-    var tasks = rooms.filter(function (r) { return r.kind === "task" && !r.unread; });
+    var fresh = rooms.filter(function (r) { return r.unread > 0; });
+    var read = rooms.filter(function (r) { return !r.unread; });
     var html = S.archView ? '<div class="x-grp">Архив</div>' : "";
     if (fresh.length) html += '<div class="x-grp new">' + ic("chat") + "Новые сообщения</div>" + fresh.map(roomItem).join("");
     // В результатах поиска каждый канал показываем один раз, с его отметкой срочности.
@@ -277,8 +276,10 @@
         + (allVisible ? '<button type="button" class="x-urgclr" data-uc="" title="Отметить все срочные прочитанными — уйдут из списка">Убрать все</button>' : "")
         + '</div>' + urg.map(function (r) { return '<div class="x-dlg" data-r="' + E(r.id) + '"><span data-i="!" class="x-rm red">' + ic("flame") + '</span><div class="m"><b>' + E(r.name) + "</b><span>" + E(r.last ? r.last.user + ": " + r.last.text : "") + '</span></div><button type="button" class="x-urgx" data-uc="' + E(r.id) + '" title="Убрать срочное в этом чате" aria-label="Убрать срочное">×</button></div>'; }).join("");
     }
-    if (channels.length) html += '<div class="x-grp">Каналы</div>' + channels.map(roomItem).join("");
-    if (tasks.length) html += '<div class="x-grp">Диалоги по задачам</div>' + tasks.map(roomItem).join("");
+    if (read.length) {
+      var label = q || tab === "chan" ? "Каналы" : tab === "task" ? "Диалоги по задачам" : "Каналы и диалоги";
+      html += '<div class="x-grp">' + label + "</div>" + read.map(roomItem).join("");
+    }
     if (!rooms.length) {
       var empty = q ? "Каналы не найдены" : S.archView ? "Архив пуст" : tab === "chan" ? "Пока нет каналов" : "Пока нет диалогов";
       html += '<p class="x-empty" role="status">' + empty + "</p>";
