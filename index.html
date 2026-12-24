@@ -330,7 +330,7 @@ textarea{resize:vertical;min-height:64px}
 .kp-mail form{display:grid;gap:9px}.kp-mail label{display:grid;gap:4px}.kp-mail .actions{align-items:center}.kp-mail input[type=email]{border:1px solid var(--line);border-radius:8px;padding:9px;background:var(--card);color:var(--ink);width:100%}
 @media(max-width:800px){#kpreg-app .kp-work{grid-template-columns:1fr}.kp-queue{max-height:210px;overflow:auto}}
 </style>
-<link rel="stylesheet" href="theme-v2.css?v=20261224team">
+<link rel="stylesheet" href="theme-v2.css?v=20261224rooms">
 <script src="task-request.js?v=20261205"></script>
 <script>try{var __t=localStorage.getItem("mpb_theme");if(__t)document.documentElement.setAttribute("data-theme",__t)}catch(e){}</script>
 </head>
@@ -411,6 +411,7 @@ var ICONS={
   bell:'<path d="M6 8a6 6 0 0112 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a2 2 0 003.4 0"/>',
   plus:'<path d="M12 5v14M5 12h14"/>',
   archive:'<rect x="3" y="4" width="18" height="4" rx="1"/><path d="M5 8v10a2 2 0 002 2h10a2 2 0 002-2V8M10 12h4"/>',
+  search:'<circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/>',
   trash:'<path d="M4 7h16M10 11v6M14 11v6M5 7l1 13a2 2 0 002 2h8a2 2 0 002-2l1-13M9 7V4h6v3"/>',
   repeat:'<path d="M17 2l4 4-4 4M3 11V9a3 3 0 013-3h15M7 22l-4-4 4-4M21 13v2a3 3 0 01-3 3H3"/>',
   menu:'<path d="M4 6h16M4 12h16M4 18h16"/>',
@@ -3244,7 +3245,7 @@ document.addEventListener('DOMContentLoaded', () => { if (sectionForHash(locatio
 <script src="crm.js?v=20261204a"></script>
 <script>["login","logout","ready"].forEach(function(event){MPBC.on(event,function(){renderSupplies(sectionForHash(location.hash)==="supplies" && !isEngineer());});});</script>
 <script src="extras.js?v=20261220sale"></script>
-<script src="team.js?v=20261224team"></script>
+<script src="team.js?v=20261224rooms"></script>
 <script src="auto.js?v=20261130a"></script>
 <script src="stages.js?v=20261204work"></script>
 <script src="clients.js?v=20261220simple"></script>

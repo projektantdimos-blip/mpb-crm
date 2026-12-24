@@ -84,16 +84,32 @@
         + '<button type="button" class="x-btn ghost" id="tNew" title="Диалог по задаче" aria-label="Диалог по задаче">' + ic("tasks") + 'По задаче</button>'
         + '<button type="button" class="x-btn ghost" id="tArch" title="Архив каналов и чатов" aria-pressed="false">' + ic("archive") + 'Архив</button></div>')
       + '<div class="x-tabs" id="tTabs"><button type="button" data-t="all">Все</button><button type="button" data-t="chan">Каналы</button><button type="button" data-t="task">Задачи</button></div>'
+      + '<div class="x-room-search" role="search">' + ic("search")
+      + '<input type="search" id="tRoomSearch" aria-label="Поиск по названию канала" aria-controls="tRooms" placeholder="Поиск по названию канала" autocomplete="off" spellcheck="false">'
+      + '<button type="button" id="tRoomClear" aria-label="Очистить поиск" hidden>×</button></div>'
       + '<div class="sc" id="tRooms"></div></div><div class="x-thread" id="tThread"></div></div></div>';
+    var search = $("tRoomSearch");
+    function filterRooms() { paintRooms(); $("tRooms").scrollTop = 0; }
+    search.oninput = filterRooms;
+    $("tRoomClear").onclick = function () { search.value = ""; filterRooms(); search.focus(); };
+    search.onkeydown = function (e) {
+      if (e.key === "Escape" && search.value) { e.preventDefault(); $("tRoomClear").click(); }
+      if (e.key === "Enter" && !e.isComposing) { e.preventDefault(); search.blur(); }
+    };
     $("tTabs").querySelectorAll("button").forEach(function (b) {
-      b.onclick = function () { S.archView = false; S.tab = b.dataset.t; paintRooms(); $("tRooms").scrollTop = 0; };
+      b.onclick = function () { S.archView = false; S.tab = b.dataset.t; if (S.tab === "task") search.value = ""; filterRooms(); };
     });
     if (!engineer) {
       $("tNew").onclick = newTaskRoom;
       $("tTopic").onclick = topicDialog;
-      $("tArch").onclick = function () { S.archView = !S.archView; paintRooms(); $("tRooms").scrollTop = 0; };
+      $("tArch").onclick = function () { S.archView = !S.archView; filterRooms(); };
     }
-    loadRooms().then(function () { if (!S.rooms.some(function (r) { return r.id === S.cur; })) S.cur = S.rooms.some(function (r) { return r.id === "general"; }) ? "general" : ((S.rooms[0] || {}).id || "general"); openRoom(S.cur, true); }).catch(function (e) { $("tThread").innerHTML = '<div class="x-empty" style="padding:40px">' + E(e) + "</div>"; });
+    loadRooms().then(function () {
+      // Помощника КП можно открыть по прямой ссылке из конструктора.
+      var selected = S.rooms.find(function (r) { return r.id === S.cur && (S.deep || r.kind !== "ai"); });
+      var room = selected || S.rooms.find(function (r) { return r.id === "general"; }) || S.rooms.find(function (r) { return r.kind !== "ai"; });
+      if (room) openRoom(room.id, true);
+    }).catch(function (e) { $("tThread").innerHTML = '<div class="x-empty" style="padding:40px">' + E(e) + "</div>"; });
     C.call("/auth/users", { auth: false }).then(function (n) { S.users = n; }).catch(function () {});
   }
   /* Новые события приходят через общий опрос /sync: изменилась версия «Команды» — один запрос за открытым чатом */
@@ -121,7 +137,13 @@
     if (r.msgs.length && C.fast) C.fast();
     if (others && roomVisible()) C.call("/team/rooms/" + encodeURIComponent(rid) + "/read", { body: {} }).then(loadRooms).then(function () { C.refresh(); }).catch(function () {});
   }
-  C.on("sync", function (s) { if (s && s.team_v !== S.teamV && cur() === "team" && C.loggedIn() && $("tIn")) pollRoom(s.team_v); });
+  C.on("sync", function (s) {
+    if (!s || cur() !== "team" || !C.loggedIn() || !$("tIn") || S.polling) return;
+    if (s.team_v !== S.teamV) return pollRoom(s.team_v);
+    // Прочтение на другом устройстве меняет общий счётчик, но не версию сообщений.
+    var unread = S.rooms.reduce(function (n, r) { return n + (r.unread || 0); }, 0);
+    if (s.team_unread != null && s.team_unread !== unread) loadRooms().catch(function () {});
+  });
   /* ИИ: подсказки «Поручение» под сообщениями (мост ищет их в фоне после отправки) */
   S.aiTasks = {};
   function loadAiTasks() {
@@ -220,27 +242,49 @@
     return '<span class="x-rm ' + (cls || "") + (url ? " ph" : "") + '" style="background-color:' + roomColor(r) + (url ? ";background-image:url(" + url + ")" : "") + '">' + (url ? "" : ic(roomIcon(r))) + "</span>";
   }
   function roomItem(r) {
-    var hasU = r.urgent_open > 0, last = r.last, ai = r.kind === "ai", archived = !!r.archived;
-    var archB = ai ? "" : '<button type="button" class="x-archb" data-arch="' + E(r.id) + '" title="' + (archived ? "Вернуть из архива" : "В архив") + '">' + ic(archived ? "undo" : "archive") + "</button>";
-    return '<div class="x-dlg ' + (r.id === S.cur ? "on " : "") + (ai ? "ai" : "") + '" data-r="' + E(r.id) + '">' + roomAv(r, r.kind === "task" ? "task" : ai ? "ai" : "") + '<div class="m"><b>' + E(r.name) + (ai ? '<span class="x-aitag">ИИ</span>' : "") + (hasU ? '<span class="x-flame">' + ic("flame") + "</span>" : "") + "</b><span>" + (last ? E(last.user) + ": " + E(last.text) : E(r.descr)) + '</span></div><div class="tm">' + (last ? when(last.ts) : "") + "<br>" + (r.unread ? '<span class="x-un ' + (hasU ? "red" : "") + '">' + r.unread + "</span>" : "") + "</div>" + archB + "</div>";
+    var hasU = r.urgent_open > 0, last = r.last, archived = !!r.archived;
+    var archB = '<button type="button" class="x-archb" data-arch="' + E(r.id) + '" title="' + (archived ? "Вернуть из архива" : "В архив") + '">' + ic(archived ? "undo" : "archive") + "</button>";
+    return '<div class="x-dlg ' + (r.id === S.cur ? "on " : "") + '" data-r="' + E(r.id) + '">' + roomAv(r, r.kind === "task" ? "task" : "") + '<div class="m"><b>' + E(r.name) + (hasU ? '<span class="x-flame">' + ic("flame") + "</span>" : "") + "</b><span>" + (last ? E(last.user) + ": " + E(last.text) : E(r.descr)) + '</span></div><div class="tm">' + (last ? when(last.ts) : "") + "<br>" + (r.unread ? '<span class="x-un ' + (hasU ? "red" : "") + '">' + r.unread + "</span>" : "") + "</div>" + archB + "</div>";
+  }
+  function roomNameKey(name) {
+    return (name || "").toLowerCase().replace(/ё/g, "е").trim().replace(/\s+/g, " ");
   }
   function paintRooms() {
     var el = $("tRooms"); if (!el) return;
     el.setAttribute("data-ptr", "team"); window.__ptr = window.__ptr || {}; window.__ptr.team = function () { return loadRooms(); };
-    var inArch = function (r) { return !!r.archived; };
-    var rooms = S.rooms.filter(function (r) { return S.archView ? inArch(r) : !inArch(r); });
-    var urg = rooms.filter(function (r) { return r.urgent_open > 0; }), n = urg.reduce(function (a, r) { return a + r.urgent_open; }, 0);
-    var aiRooms = rooms.filter(function (r) { return r.kind === "ai"; });
-    function isNew(r) { return r.unread > 0 && r.kind !== "ai" && (!S.tab || S.tab === "all" || S.tab === r.kind); }
-    var fresh = rooms.filter(isNew).sort(function (a, b) { return (b.last ? b.last.ts : 0) - (a.last ? a.last.ts : 0); });
-    el.innerHTML = (S.archView ? '<div class="x-grp">Архив</div>' : "")
-      + (fresh.length ? '<div class="x-grp new">' + ic("chat") + "Новые сообщения</div>" + fresh.map(roomItem).join("") : "")
-      + (aiRooms.length ? '<div class="x-grp ai">' + ic("zap") + "ИИ-помощник</div>" + aiRooms.map(roomItem).join("") : "")
-      + (urg.length ? '<div class="x-grp red"><button type="button" id="tUrgChip" title="Открыть первое срочное сообщение">' + ic("flame") + 'Срочное · ' + n + '</button><button type="button" class="x-urgclr" data-uc="" title="Отметить все срочные прочитанными — уйдут из списка">Убрать все</button></div>' + urg.map(function (r) { return '<div class="x-dlg" data-r="' + E(r.id) + '"><span data-i="!" class="x-rm red">' + ic("flame") + '</span><div class="m"><b>' + E(r.name) + "</b><span>" + E(r.last ? r.last.user + ": " + r.last.text : "") + '</span></div><button type="button" class="x-urgx" data-uc="' + E(r.id) + '" title="Убрать срочное в этом чате" aria-label="Убрать срочное">×</button></div>'; }).join("") : "")
-      + (S.tab === "task" ? "" : '<div class="x-grp">' + (S.archView ? "Архив · каналы" : "Каналы") + '</div>' + rooms.filter(function (r) { return r.kind === "chan" && !isNew(r); }).map(roomItem).join(""))
-      + (S.tab === "chan" ? "" : '<div class="x-grp">' + (S.archView ? "Архив · диалоги" : "Диалоги по задачам") + '</div>' + (rooms.filter(function (r) { return r.kind === "task" && !isNew(r); }).map(roomItem).join("") || '<p class="x-empty" style="padding:14px">' + (S.archView ? "Архив пуст" : "Пока нет. Нажмите «По задаче» или «Обсуждение» в карточке задачи") + "</p>"));
-    var active = S.archView ? "arch" : (S.tab || "all");
-    $("tTabs").querySelectorAll("button").forEach(function (b) { b.classList.toggle("on", b.dataset.t === active); });
+    var tab = (!S.archView && phone() && S.tab) || "all", search = $("tRoomSearch");
+    search.parentNode.hidden = tab === "task";
+    $("tRoomClear").hidden = !search.value;
+    var q = tab === "task" ? "" : roomNameKey(search.value);
+    var rooms = S.rooms.filter(function (r) {
+      if (r.kind === "ai" || !!r.archived !== S.archView) return false;
+      if (q) return r.kind === "chan" && roomNameKey(r.name).includes(q);
+      return tab === "all" || tab === r.kind;
+    });
+    var fresh = rooms.filter(function (r) { return r.unread > 0; }).sort(function (a, b) {
+      return (b.last ? b.last.ts : 0) - (a.last ? a.last.ts : 0) || (b.last_id || 0) - (a.last_id || 0);
+    });
+    var channels = rooms.filter(function (r) { return r.kind === "chan" && !r.unread; });
+    var tasks = rooms.filter(function (r) { return r.kind === "task" && !r.unread; });
+    var html = S.archView ? '<div class="x-grp">Архив</div>' : "";
+    if (fresh.length) html += '<div class="x-grp new">' + ic("chat") + "Новые сообщения</div>" + fresh.map(roomItem).join("");
+    // В результатах поиска каждый канал показываем один раз, с его отметкой срочности.
+    var urg = q ? [] : rooms.filter(function (r) { return r.urgent_open > 0; });
+    if (urg.length) {
+      var n = urg.reduce(function (a, r) { return a + r.urgent_open; }, 0);
+      var allVisible = urg.length === S.rooms.filter(function (r) { return r.urgent_open > 0; }).length;
+      html += '<div class="x-grp red"><button type="button" id="tUrgChip" title="Открыть первое срочное сообщение">' + ic("flame") + 'Срочное · ' + n + '</button>'
+        + (allVisible ? '<button type="button" class="x-urgclr" data-uc="" title="Отметить все срочные прочитанными — уйдут из списка">Убрать все</button>' : "")
+        + '</div>' + urg.map(function (r) { return '<div class="x-dlg" data-r="' + E(r.id) + '"><span data-i="!" class="x-rm red">' + ic("flame") + '</span><div class="m"><b>' + E(r.name) + "</b><span>" + E(r.last ? r.last.user + ": " + r.last.text : "") + '</span></div><button type="button" class="x-urgx" data-uc="' + E(r.id) + '" title="Убрать срочное в этом чате" aria-label="Убрать срочное">×</button></div>'; }).join("");
+    }
+    if (channels.length) html += '<div class="x-grp">Каналы</div>' + channels.map(roomItem).join("");
+    if (tasks.length) html += '<div class="x-grp">Диалоги по задачам</div>' + tasks.map(roomItem).join("");
+    if (!rooms.length) {
+      var empty = q ? "Каналы не найдены" : S.archView ? "Архив пуст" : tab === "chan" ? "Пока нет каналов" : "Пока нет диалогов";
+      html += '<p class="x-empty" role="status">' + empty + "</p>";
+    }
+    el.innerHTML = html;
+    $("tTabs").querySelectorAll("button").forEach(function (b) { b.classList.toggle("on", !S.archView && b.dataset.t === tab); });
     var ab = $("tArch");
     if (ab) {
       ab.setAttribute("aria-pressed", String(S.archView));
@@ -262,6 +306,7 @@
     if (C.sync) { /* бейдж меню обновится при следующем опросе */ }
   }
   function phone() { return window.innerWidth <= 760; }
+  window.matchMedia("(max-width:760px)").addEventListener("change", paintRooms);
   function roomVisible() { var c = document.querySelector(".x-chat"); return !phone() || (!!c && c.classList.contains("room-open")); }
   function trackRoom(id, first) {                     // на телефоне открытый чат — отдельный шаг истории: жест «назад» ведёт к списку
     var h = "#/team?room=" + encodeURIComponent(id), dlg = history.state && history.state.dlg;
@@ -279,7 +324,7 @@
   }
   window.addEventListener("popstate", function () {
     var c = document.querySelector(".x-chat");
-    if (cur() !== "team" || !c || !c.classList.contains("room-open") || /[?&]room=/.test(location.hash)) return;
+    if (!phone() || cur() !== "team" || !c || !c.classList.contains("room-open") || /[?&]room=/.test(location.hash)) return;
     c.classList.remove("room-open"); paintRooms();
     S.softBack = true; setTimeout(function () { S.softBack = false; }, 400);
   });
@@ -348,7 +393,8 @@
       var name = $("tpName").value.trim(); if (!name) { $("tpErr").textContent = "Введите название чата"; return; }
       $("tpGo").disabled = true;
       C.call("/team/rooms/topic", { body: { name: name, descr: $("tpDescr").value.trim(), icon: sel.icon, color: sel.color } }).then(function (r) {
-        T.closeModal(); S.tab = "all"; S.archView = false; return loadRooms().then(function () { openRoom(r.id); });
+        T.closeModal(); S.tab = "all"; S.archView = false; $("tRoomSearch").value = "";
+        return loadRooms().then(function () { openRoom(r.id); });
       }).catch(function (e) { $("tpErr").textContent = E(e); $("tpGo").disabled = false; });
     };
   }
@@ -753,6 +799,7 @@
     C.requireLogin().then(function () { return C.call("/team/rooms", { body: { task_row: row, name: customer } }); }).then(function (r) {
       S.archView = false; S.tab = "all";
       if (cur() !== "team") { location.hash = "#/team?room=" + encodeURIComponent(r.id); return; }
+      $("tRoomSearch").value = "";
       return loadRooms().then(function () { if (cur() === "team") return openRoom(r.id); });
     }).catch(function (e) { if (e !== "cancel") toast(String(e)); });
   };

@@ -422,6 +422,14 @@ input:focus,select:focus,textarea:focus,#kpreg-app input:focus,#kpreg-app select
 .x-room-tools .x-btn{min-width:0;height:36px;padding:0 4px;justify-content:center;gap:4px;border-radius:10px;font-size:.81rem;font-weight:600;box-shadow:none}
 .x-room-tools .x-btn svg{width:15px;height:15px}
 .x-room-tools .x-btn[aria-pressed=true]{background:var(--blue-l);color:var(--blue);border-color:var(--brand-2)}
+.x-room-search{position:relative;flex:none;margin:10px 10px 0}
+.x-room-search svg{position:absolute;left:10px;top:50%;transform:translateY(-50%);width:16px;height:16px;color:var(--muted);pointer-events:none}
+#tRoomSearch{display:block;width:100%;height:36px;padding:0 34px;border-radius:11px;background:var(--card);font-size:.9rem;appearance:none}
+#tRoomSearch:placeholder-shown{padding-right:7px}
+#tRoomSearch::placeholder{color:var(--muted)}
+#tRoomSearch::-webkit-search-cancel-button{display:none}
+#tRoomClear{position:absolute;right:1px;top:1px;width:34px;height:34px;padding:0;border:0;border-radius:10px;cursor:pointer;background:transparent;color:var(--muted);font-size:1.3rem;line-height:1}
+#tRoomClear:hover{color:var(--blue);background:var(--blue-l)}
 @container rooms (max-width:305px){
   .x-room-tools{grid-template-columns:1.3fr 1.1fr .85fr;gap:4px;padding-inline:6px}
   .x-room-tools .ghost svg{display:none}
@@ -1322,6 +1330,8 @@ input:focus,select:focus,textarea:focus,#kpreg-app input:focus,#kpreg-app select
   #team-app .wrap:has(.x-chat){padding-top:env(safe-area-inset-top)}
   #team-app .x-room-tools{padding:8px 56px 4px 12px;min-height:0;max-width:480px;background:transparent;border:0}
   #team-app .x-room-tools .x-btn{height:38px;font-size:.85rem}
+  #team-app .x-room-search{margin:2px 12px 0}
+  body.shell.kb-open #team-app:has(#tRoomSearch:focus){top:var(--vvtop,0px);height:var(--vvh,100dvh)!important}
   #team-app .x-grp{padding:14px 16px 4px;font-size:.78rem;letter-spacing:.8px;color:var(--blue)!important}
   #team-app .x-grp svg{display:none}
   #team-app .x-dlg{padding:10px 16px!important;border:0!important;gap:12px;align-items:center}
@@ -1528,12 +1538,8 @@ body.kb-open .bottomnav{display:none!important}
 #chat-app .ai-draft textarea{width:100%;margin:8px 0;min-height:140px;border-radius:12px;padding:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit;font-size:.88rem}
 #chat-app .ai-foot{color:var(--muted);font-size:.74rem;margin:12px 0 0}
 /* ===== ИИ-помощник КП: личный чат «Разработка КП» в «Команде» (team.js + kpv.js) ===== */
-.x-grp.ai{color:#7c5cff}.x-grp.ai svg{width:13px;height:13px}
-.x-dlg.ai{background:linear-gradient(90deg,color-mix(in srgb,#7c5cff 10%,transparent),transparent 70%);border-bottom:1px solid color-mix(in srgb,#7c5cff 25%,transparent)}
-.x-dlg.ai.on{box-shadow:inset 3px 0 0 #7c5cff}
 .x-rm.ai,.x-ava.bot,.kai-ic{background:linear-gradient(135deg,#9b7dff,#5b3fd6)!important;color:#fff}
 .x-rm.ai svg{width:19px;height:19px}
-.x-aitag{font-size:.6rem;font-weight:800;letter-spacing:.5px;color:#fff;background:linear-gradient(135deg,#9b7dff,#5b3fd6);border-radius:6px;padding:2px 6px;flex:none}
 .x-ava.bot{display:grid;place-items:center}.x-ava.bot svg{width:14px;height:14px}
 .x-msg.bot .nm{color:#7c5cff}
 .x-msg.bot .tx{border-color:color-mix(in srgb,#7c5cff 30%,var(--line));background:color-mix(in srgb,#7c5cff 6%,var(--card))}
