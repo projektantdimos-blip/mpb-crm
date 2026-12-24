@@ -51,6 +51,7 @@
       while (el && el !== document.body && el !== document.documentElement) {
         var cs = window.getComputedStyle(el), oy = cs.overflowY;
         if ((oy === "auto" || oy === "scroll") && el.scrollHeight > el.clientHeight + 1) return el;
+        if ((cs.overflowX === "auto" || cs.overflowX === "scroll") && el.scrollWidth > el.clientWidth + 1) return el;
         el = el.parentElement;
       }
       return null;

@@ -401,20 +401,42 @@ input:focus,select:focus,textarea:focus,#kpreg-app input:focus,#kpreg-app select
 .x-gate .big svg{width:32px;height:32px}
 .x-gate h3{font-size:1.2rem;margin-bottom:6px}.x-gate p{color:var(--muted);margin:0 0 18px}
 
-/* чат «Команда» */
-.x-chat{display:grid;grid-template-columns:320px minmax(0,1fr) 280px;height:calc(100vh - 210px);min-height:540px;background:var(--card);border:1px solid var(--line);border-radius:22px;overflow:hidden;box-shadow:var(--shadow-m)}
-.x-chat>div{min-height:0;display:flex;flex-direction:column}
+/* Команда: список чатов и диалог прокручиваются независимо. */
+#team-app{flex-direction:column}
+#team-app>.wrap{width:100%;min-width:0;min-height:0;flex:1}
+@media(min-width:761px){
+  #team-app{container:team / size;height:var(--vvh,100dvh);position:relative;top:var(--vvtop,0px);padding-bottom:10px}
+  #team-app>.wrap{padding-top:10px}
+  .x-dlgs{container:rooms / inline-size}
+}
+@media(min-width:761px) and (max-width:900px){
+  body.shell #subnavM:empty{display:none}
+  body.shell.kb-open #apiGear{display:none}
+  body.shell:has(#team-app[style*="flex"] .x-chat) #apiGear{top:22px;right:34px}
+  #team-app .x-th-h{padding-right:56px}
+}
+.x-chat{display:grid;grid-template-columns:clamp(280px,30%,350px) minmax(0,1fr);grid-template-rows:minmax(0,1fr);height:100%;min-height:0;background:var(--card);border:1px solid var(--line);border-radius:22px;overflow:hidden;box-shadow:var(--shadow-m)}
+.x-chat>div{min-width:0;min-height:0;display:flex;flex-direction:column}
 .x-dlgs{border-right:1px solid var(--line);background:var(--surface-2)}
-.x-dlgs .hd{padding:14px;border-bottom:1px solid var(--line);display:flex;flex-direction:column;gap:10px}
-.x-dlgs .sc{overflow:auto;flex:1}
+.x-room-tools{flex:none;display:grid;grid-template-columns:1.15fr 1.12fr .9fr;gap:5px;align-items:center;min-height:64px;padding:8px 10px;background:var(--card);border-bottom:1px solid var(--line)}
+.x-room-tools .x-btn{min-width:0;height:36px;padding:0 4px;justify-content:center;gap:4px;border-radius:10px;font-size:.81rem;font-weight:600;box-shadow:none}
+.x-room-tools .x-btn svg{width:15px;height:15px}
+.x-room-tools .x-btn[aria-pressed=true]{background:var(--blue-l);color:var(--blue);border-color:var(--brand-2)}
+@container rooms (max-width:305px){
+  .x-room-tools{grid-template-columns:1.3fr 1.1fr .85fr;gap:4px;padding-inline:6px}
+  .x-room-tools .ghost svg{display:none}
+}
+.x-dlgs .sc{overflow:auto;flex:1;min-height:0;overscroll-behavior:contain}
 .x-grp{font-size:.68rem;text-transform:uppercase;letter-spacing:1.1px;color:var(--muted);padding:14px 16px 6px;font-weight:700;display:flex;gap:8px;align-items:center}
 .x-grp.red{color:var(--bad)}
 .x-dlg{display:flex;gap:12px;padding:12px 16px;cursor:pointer;border-bottom:1px solid color-mix(in srgb,var(--line) 60%,transparent);align-items:center;transition:.15s}
 .x-dlg:hover{background:var(--card)}.x-dlg.on{background:var(--card);box-shadow:inset 3px 0 0 var(--brand-2)}
-.x-dlg .m{min-width:0;flex:1}.x-dlg .m b{display:flex;gap:6px;align-items:center;font-size:.9rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.x-dlg .m span{display:block;font-size:.8rem;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.x-dlg .tm{font-size:.7rem;color:var(--muted);text-align:right;white-space:nowrap}
-.x-dlg .x-archb{flex:none;width:26px;height:26px;border:0;border-radius:50%;background:transparent;color:var(--muted);font-size:.95rem;line-height:1;cursor:pointer;opacity:.45;padding:0}
+.x-dlg .m{min-width:0;flex:1}.x-dlg .m b{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere;font-size:.9rem}
+.x-dlg .m b span{margin-left:5px}
+.x-dlg .m>span{display:block;font-size:.8rem;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.x-dlg .tm{font-size:.7rem;color:var(--muted);text-align:right;flex:none;width:3.3em;font-variant-numeric:tabular-nums}
+.x-dlg .x-archb{flex:none;display:grid;place-items:center;width:26px;height:26px;border:0;border-radius:50%;background:transparent;color:var(--muted);cursor:pointer;opacity:.65;padding:0}
+.x-dlg .x-archb svg{width:15px;height:15px}
 .x-dlg .x-archb:hover{opacity:1;background:var(--surface-2)}
 .x-un{display:inline-grid;place-items:center;min-width:19px;height:19px;border-radius:20px;background:var(--accent);color:#3d1b08;font-size:.68rem;font-weight:800;margin-top:5px;padding:0 5px}
 .x-un.red{background:var(--bad);color:#fff}
@@ -422,16 +444,19 @@ input:focus,select:focus,textarea:focus,#kpreg-app input:focus,#kpreg-app select
 .x-rm{width:36px;height:36px;border-radius:12px;display:grid;place-items:center;flex:none;background:var(--blue-l);color:var(--blue)}
 .x-rm.task{background:color-mix(in srgb,var(--tc,var(--blue)) 16%,transparent);color:color-mix(in srgb,var(--tc,var(--blue)) 75%,var(--ink))}
 .x-rm.red{background:var(--bad-l);color:var(--bad)}
-.x-thread{background:linear-gradient(180deg,var(--card),var(--surface-2))}
-.x-th-h{padding:14px 20px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:12px;background:var(--card)}
-.x-th-h b{display:block}.x-th-h small{color:var(--muted)}
-.x-pinned{display:flex;gap:10px;align-items:center;padding:9px 20px;background:var(--bad-l);color:var(--bad);font-size:.82rem;font-weight:600;border-bottom:1px solid color-mix(in srgb,var(--bad) 20%,var(--line))}
+.x-thread{container:team-thread / size;background:linear-gradient(180deg,var(--card),var(--surface-2))}
+.x-th-h{flex:none;padding:12px 16px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:10px;background:var(--card)}
+.x-th-h>div{min-width:0;flex:1}
+.x-th-h b{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere}
+.x-th-h small{display:block;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.x-pinned{display:flex;gap:10px;align-items:center;padding:6px 12px;background:var(--bad-l);color:var(--bad);font-size:.82rem;font-weight:600;border-bottom:1px solid color-mix(in srgb,var(--bad) 20%,var(--line))}
 .x-pinned span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.x-msgs{flex:1;overflow:auto;padding:20px;display:flex;flex-direction:column;gap:12px}
+.x-msgs{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;padding:16px;display:flex;flex-direction:column;gap:12px}
+.x-msgs>*{flex:none;min-width:0;overflow-wrap:anywhere}
 .x-day{align-self:center;font-size:.72rem;color:var(--muted);background:var(--card);border:1px solid var(--line);padding:3px 12px;border-radius:20px}
 .x-msg{display:flex;gap:11px;align-items:flex-start}
 .x-msg .bd{min-width:0;max-width:78%}
-.x-msg .nm{font-size:.82rem;font-weight:800}.x-msg .nm small{font-weight:500;color:var(--muted);margin-left:6px}
+.x-msg .nm{font-size:.82rem;font-weight:800}.x-msg .nm small{font-weight:500;color:var(--muted);white-space:nowrap}
 .x-msg .tx{background:var(--card);border:1px solid var(--line);padding:9px 14px;border-radius:4px 16px 16px 16px;font-size:.9rem;margin-top:3px;box-shadow:var(--shadow-s);white-space:pre-wrap;overflow-wrap:anywhere}
 .x-msg.me .nm{color:var(--blue)}
 .x-msg.urg .tx{background:var(--bad-l);border-color:color-mix(in srgb,var(--bad) 45%,var(--line));box-shadow:inset 3px 0 0 var(--bad)}
@@ -439,14 +464,12 @@ input:focus,select:focus,textarea:focus,#kpreg-app input:focus,#kpreg-app select
 .x-urgtag svg{width:12px;height:12px}
 .x-ack{font-size:.72rem;color:var(--muted);margin-top:5px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .x-ack button{padding:4px 11px;border-radius:9px;border:0;background:var(--bad);color:#fff;font-weight:800;font-size:.72rem;cursor:pointer}
-.x-comp{padding:12px 16px;border-top:1px solid var(--line);display:flex;gap:10px;align-items:center;background:var(--card);flex-wrap:wrap}
+.x-comp{flex:none;padding:10px 12px;border-top:1px solid var(--line);display:flex;gap:8px;align-items:flex-end;background:var(--card)}
+.x-comp button{flex:none}
 .x-comp input[type=text]{flex:1;min-width:140px;border:1px solid var(--line)!important;background:var(--surface-2);border-radius:14px!important;padding:12px 16px!important}
 .x-urgbtn{display:inline-flex;gap:7px;align-items:center;padding:10px 14px;border-radius:13px;border:1.5px solid var(--line);background:var(--card);color:var(--muted);font-weight:700;font-size:.84rem;cursor:pointer;transition:.18s}
 .x-urgbtn:hover{border-color:var(--bad);color:var(--bad)}
 .x-urgbtn.on{background:linear-gradient(135deg,#ef5d50,#c93a2f);border-color:transparent;color:#fff;box-shadow:0 6px 16px rgba(216,69,58,.4)}
-.x-info{border-left:1px solid var(--line);background:var(--card);padding:20px 18px;overflow:auto;gap:18px}
-.x-info h6{font-size:.7rem;text-transform:uppercase;letter-spacing:1px;color:var(--muted);margin:0 0 8px}
-.x-member{display:flex;gap:10px;align-items:center;font-size:.86rem;margin-bottom:8px;font-weight:600}
 .x-linkcard{display:flex;gap:10px;align-items:center;padding:11px 13px;border-radius:14px;background:var(--surface-2);border:1px solid var(--line);font-size:.86rem;margin-bottom:8px;cursor:pointer}
 .x-linkcard:hover{border-color:var(--brand-2)}.x-linkcard b{display:block}.x-linkcard small{color:var(--muted)}
 
@@ -507,8 +530,8 @@ input:focus,select:focus,textarea:focus,#kpreg-app input:focus,#kpreg-app select
 .x-banner.urgent{border-left-color:var(--bad);background:var(--bad-l)}
 .x-banner.urgent b{color:var(--bad)}
 
-@media(max-width:1180px){.x-chat{grid-template-columns:300px minmax(0,1fr)}.x-info{display:none}.x-chcards{grid-template-columns:1fr}}
-@media(max-width:900px){.x-chat{grid-template-columns:1fr;height:auto}.x-dlgs{max-height:280px}.x-thread{height:560px}.x-pop{left:12px;right:12px;width:auto;bottom:90px}.x-lg{flex-wrap:wrap}}
+@media(max-width:1180px){.x-chat{grid-template-columns:clamp(238px,35%,280px) minmax(0,1fr)}.x-chcards{grid-template-columns:1fr}}
+@media(max-width:900px){.x-pop{left:12px;right:12px;width:auto;bottom:90px}.x-lg{flex-wrap:wrap}}
 /* автоматизации */
 .auto{display:flex;gap:14px;align-items:center;padding:16px 20px;border-bottom:1px solid var(--line);transition:.15s;cursor:pointer}
 .auto:last-child{border-bottom:0}.auto:hover{background:var(--surface-2)}.auto.offr{opacity:.55}
@@ -797,9 +820,6 @@ input:focus,select:focus,textarea:focus,#kpreg-app input:focus,#kpreg-app select
 #kpreg-app table.kpgrid{width:100%;font-size:.92rem}
 #kpreg-app table.kpgrid td,#kpreg-app table.kpgrid th{padding-top:14px;padding-bottom:14px}
 #kpreg-app .lead-card{font-size:.95rem}
-.x-chat{height:calc(100vh - 150px)!important;min-height:600px;grid-template-columns:350px minmax(0,1fr) 340px!important}
-@media(max-width:1400px){.x-chat{grid-template-columns:300px minmax(0,1fr) 300px!important}}
-@media(max-width:1180px){.x-chat{grid-template-columns:300px minmax(0,1fr)!important}.x-info{display:none}}
 .cl2{grid-template-columns:400px minmax(0,1fr)!important}
 .cl2-left{max-height:calc(100vh - 150px)!important}
 .cl2-item{padding:15px 18px}.cl2-t b{font-size:.96rem}.cl2-av{width:46px;height:46px}
@@ -809,7 +829,7 @@ input:focus,select:focus,textarea:focus,#kpreg-app input:focus,#kpreg-app select
 @media(max-width:1100px){.cl2{grid-template-columns:1fr!important}}
 
 /* подсказка имён по «@» в чате Команды */
-.x-ment{position:absolute;left:0;right:0;bottom:calc(100% + 6px);background:var(--card);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow-m);overflow:hidden;z-index:20}
+.x-ment{position:absolute;left:0;right:0;bottom:calc(100% + 6px);background:var(--card);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow-m);max-height:50cqh;overflow:auto;z-index:20}
 .x-ment:empty{display:none}
 .x-ment-i{display:flex;gap:10px;align-items:center;padding:9px 14px;cursor:pointer;font-size:.92rem;font-weight:600}
 .x-ment-i:hover,.x-ment-i.on{background:var(--blue-l);color:var(--blue)}
@@ -1064,17 +1084,17 @@ input:focus,select:focus,textarea:focus,#kpreg-app input:focus,#kpreg-app select
 #chat-app .ct.is-un .pv{color:var(--ink)}
 @media(max-width:760px){#chat-app .ct .udot{width:14px;height:14px;min-width:14px}}
 /* ===== внутренние чаты: вложения ===== */
-.x-comp{flex-wrap:wrap}
 .x-attach{flex:none;display:grid;place-items:center;width:44px;height:44px;border-radius:13px;border:1px solid var(--line);background:var(--surface-2);color:var(--muted);cursor:pointer;padding:0;transition:.15s}
 .x-attach:hover{color:var(--blue);border-color:var(--brand-2);background:color-mix(in srgb,var(--blue) 8%,var(--card))}
 .x-attach svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-.x-filebar{display:flex;flex-wrap:wrap;gap:6px;padding:8px 14px 0}
+.x-filebar{display:flex;flex:none;gap:6px;padding:6px 10px;overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;scrollbar-width:thin;background:var(--card)}
 .x-filebar[hidden]{display:none}
-.x-fchip{display:inline-flex;align-items:center;gap:6px;max-width:100%;background:var(--surface-2);border:1px solid var(--line);border-radius:10px;padding:5px 6px 5px 10px;font-size:.84rem}
+.x-fchip{display:inline-flex;flex:none;align-items:center;gap:6px;max-width:100%;white-space:nowrap;background:var(--surface-2);border:1px solid var(--line);border-radius:10px;padding:0 2px 0 10px;font-size:.84rem}
+.x-fchip:not(:only-child){max-width:88%}
 .x-fchip svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:2;flex:none;color:var(--muted)}
-.x-fchip .fn{max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.x-fchip .fn{min-width:0;max-width:240px;overflow:hidden;text-overflow:ellipsis}
 .x-fchip small{color:var(--muted)}
-.x-fchip button{border:0;background:none;color:var(--muted);cursor:pointer;font-size:1.1rem;line-height:1;padding:0 5px}
+.x-fchip button{flex:none;width:32px;height:32px;border:0;background:none;color:var(--muted);cursor:pointer;font-size:1.2rem;line-height:1;padding:0}
 .x-files{display:flex;flex-direction:column;gap:5px;margin-top:6px;align-items:flex-start}
 .x-file{display:inline-flex;align-items:center;gap:8px;max-width:100%;padding:7px 11px;border:1px solid var(--line);border-radius:10px;background:var(--surface-2);color:var(--blue);font:inherit;font-size:.86rem;cursor:pointer;text-align:left}
 .x-file:hover{border-color:var(--blue)}
@@ -1094,8 +1114,7 @@ input:focus,select:focus,textarea:focus,#kpreg-app input:focus,#kpreg-app select
 .nd-files .fn{max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 /* ===== чаты: удаление сообщения, многострочный ввод, рост окна ввода ===== */
 #chat-app #chatComposer textarea{overflow-y:auto;line-height:1.4;resize:none;max-height:40vh}
-.x-comp textarea#tIn{flex:1;min-width:140px;border:1px solid var(--line);background:var(--surface-2);border-radius:14px;padding:12px 16px;font:inherit;color:var(--ink);resize:none;line-height:1.4;max-height:40vh;overflow-y:auto;min-height:46px}
-.x-comp{align-items:flex-end}
+.x-comp textarea#tIn{field-sizing:content;flex:1;min-width:0;border:1px solid var(--line);background:var(--surface-2);border-radius:14px;padding:11px 14px;font:inherit;color:var(--ink);resize:none;line-height:1.4;max-height:30vh;max-height:30cqh;overflow-y:auto;min-height:45px}
 #chat-app .cm .mdel,.x-del{border:0;background:none;color:inherit;opacity:0;cursor:pointer;padding:2px 4px;margin-left:6px;border-radius:6px;line-height:1;vertical-align:middle;transition:.12s}
 #chat-app .cm:hover .mdel,.x-msg:hover .x-del{opacity:.55}
 #chat-app .cm .mdel:hover,.x-del:hover{opacity:1;color:var(--bad,#c0392b)}
@@ -1134,7 +1153,6 @@ input:focus,select:focus,textarea:focus,#kpreg-app input:focus,#kpreg-app select
 @media(max-width:760px){
   .x-back{display:grid;place-items:center;width:38px;height:38px;flex:none;border:0;background:none;color:var(--blue);font-size:1.5rem;padding:0;cursor:pointer;margin-left:-8px}
   #team-app .x-chat{display:block!important;height:auto!important;min-height:0!important;border-radius:16px}
-  #team-app .x-chat>.x-info{display:none!important}
   #team-app .x-chat>.x-dlgs{display:flex!important;border-right:0;max-height:none}
   #team-app .x-chat>.x-thread{display:none!important}
   #team-app .x-chat .x-dlgs .sc{max-height:none;overflow:visible}
@@ -1301,10 +1319,9 @@ input:focus,select:focus,textarea:focus,#kpreg-app input:focus,#kpreg-app select
   #team-app .x-tabs{display:grid;grid-template-columns:repeat(3,1fr);border-bottom:1px solid var(--line);margin-bottom:2px}
   #team-app .x-tabs button{padding:12px 6px;border:0;background:none;color:var(--muted);font:inherit;font-weight:600;font-size:.95rem;border-bottom:2px solid transparent;margin-bottom:-1px;cursor:pointer}
   #team-app .x-tabs button.on{color:var(--blue);border-bottom-color:var(--blue)}
-  #team-app .x-dlgs .hd{padding:0!important;border:0!important}
-  #team-app #tNew{position:fixed;right:16px;bottom:104px;width:56px;height:56px;padding:0!important;border-radius:50%!important;font-size:0!important;z-index:45;background:var(--blue)!important;color:#fff!important;border:0!important;box-shadow:0 8px 20px rgba(0,0,0,.35);display:grid;place-items:center}
-  #team-app #tNew svg{width:24px;height:24px}
-  #team-app .x-chat:not(.room-open){margin-bottom:150px}
+  #team-app .wrap:has(.x-chat){padding-top:env(safe-area-inset-top)}
+  #team-app .x-room-tools{padding:8px 56px 4px 12px;min-height:0;max-width:480px;background:transparent;border:0}
+  #team-app .x-room-tools .x-btn{height:38px;font-size:.85rem}
   #team-app .x-grp{padding:14px 16px 4px;font-size:.78rem;letter-spacing:.8px;color:var(--blue)!important}
   #team-app .x-grp svg{display:none}
   #team-app .x-dlg{padding:10px 16px!important;border:0!important;gap:12px;align-items:center}
@@ -1353,7 +1370,6 @@ input:focus,select:focus,textarea:focus,#kpreg-app input:focus,#kpreg-app select
   body.shell #team-app .x-chat:not(.room-open){flex:1 1 auto;min-height:0;display:flex!important;flex-direction:column;height:auto!important;margin:0!important;overflow:hidden}
   body.shell #team-app .x-chat:not(.room-open)>.x-dlgs{flex:1 1 auto;min-height:0;display:flex!important;flex-direction:column}
   body.shell #team-app .x-dlgs .x-tabs{flex:none}
-  body.shell #team-app .x-dlgs .hd{flex:none;height:0;overflow:visible}
   body.shell #team-app .x-dlgs .sc{flex:1 1 auto;min-height:0;overflow-y:auto!important;padding-bottom:24px;-webkit-overflow-scrolling:touch}
   body.shell #team-app .x-chat.room-open{position:fixed;inset:0;z-index:60;height:100dvh}
 
@@ -1392,7 +1408,7 @@ input:focus,select:focus,textarea:focus,#kpreg-app input:focus,#kpreg-app select
 }
 @media(max-width:760px){
   body.shell #chat-app .chat-tools,body.shell #team-app .x-tabs{background:var(--bg);position:relative;z-index:2}
-  body.shell #chat-app #chatThreads,body.shell #team-app .x-dlgs .sc{padding-bottom:96px!important}
+  body.shell #chat-app #chatThreads{padding-bottom:96px!important}
 }
 /* ===== «Команда»: картинки чатов, ответы, реакции ===== */
 .x-rm[style*="background-color"]{color:#fff!important}
@@ -1410,7 +1426,7 @@ input:focus,select:focus,textarea:focus,#kpreg-app input:focus,#kpreg-app select
 .x-stcols button.on{border-color:var(--ink);box-shadow:0 0 0 2px var(--card) inset}
 .x-hbtn{margin-left:auto;width:36px;height:36px;border-radius:11px;border:1px solid var(--line);background:var(--card);color:var(--muted);display:grid;place-items:center;cursor:pointer;padding:0;flex:none}
 .x-hbtn svg{width:18px;height:18px}
-.x-msg .nm{display:flex;align-items:center;gap:6px}
+.x-msg .nm{display:flex;flex-wrap:wrap;align-items:center;gap:2px 6px}
 .x-act,.x-msg .x-del{border:0;background:none;color:var(--muted);cursor:pointer;padding:2px 4px;border-radius:6px;opacity:0;transition:.12s;line-height:1}
 .x-msg:hover .x-act,.x-msg:hover .x-del{opacity:.7}
 .x-act:hover,.x-msg .x-del:hover{opacity:1}
@@ -1454,7 +1470,7 @@ input:focus,select:focus,textarea:focus,#kpreg-app input:focus,#kpreg-app select
 .x-img.ok img{display:block}
 .x-img.ok .ld{display:none}
 .x-img .ld{display:block;padding:22px 18px;color:var(--muted);font-size:.84rem}
-.x-file.doc{display:flex;gap:10px;align-items:center;padding:8px 12px 8px 8px;min-width:200px;max-width:100%}
+.x-file.doc{display:flex;gap:10px;align-items:center;padding:8px 12px 8px 8px;min-width:min(200px,100%);max-width:100%}
 .x-file.doc .dk{flex:none;width:42px;height:42px;border-radius:10px;color:#fff;font-weight:800;font-size:.72rem;display:grid;place-items:center;letter-spacing:.3px}
 .x-file.doc .dn{min-width:0;display:block}
 .x-file.doc .dn b{display:block;color:var(--ink);font-weight:600;font-size:.88rem;overflow-wrap:anywhere;white-space:normal;text-align:left}
@@ -1465,11 +1481,11 @@ input:focus,select:focus,textarea:focus,#kpreg-app input:focus,#kpreg-app select
 .x-lbox .bar span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .x-lbox .bar a{color:#fff;border:1px solid rgba(255,255,255,.5);border-radius:10px;padding:6px 12px;text-decoration:none;font-size:.88rem}
 .x-lbox .bar button{background:none;border:0;color:#fff;font-size:1.8rem;line-height:1;cursor:pointer}
-.x-dlgs .hd{display:flex;flex-direction:column;gap:8px}
+@media(max-width:375px){
+  #team-app .x-room-tools{grid-template-columns:1.3fr 1.1fr .85fr;gap:4px}
+  #team-app .x-room-tools .ghost svg{display:none}
+}
 @media(max-width:760px){
-  #team-app #tNew{display:none!important}
-  #team-app #tTopic{position:fixed;right:16px;bottom:104px;width:56px;height:56px;padding:0!important;border-radius:50%!important;font-size:0!important;z-index:45;display:grid;place-items:center;box-shadow:0 8px 20px rgba(0,0,0,.35)}
-  #team-app #tTopic svg{width:24px;height:24px}
   .x-img{max-width:100%}
 }
 /* ===== Переписка: фото целиком и документы с типом ===== */
@@ -1496,10 +1512,6 @@ body.kb-open .bottomnav{display:none!important}
   body.shell #team-app .x-chat.room-open>.x-thread{flex:1 1 auto;height:auto!important;min-height:0!important;max-height:none!important}
 }
 @media(min-width:761px) and (max-width:1180px){
-  #team-app .x-chat{display:grid!important;grid-template-columns:280px minmax(0,1fr)!important;grid-template-rows:minmax(0,1fr)!important;height:var(--chat-h,calc(100dvh - 240px))!important;min-height:420px;margin-bottom:0!important}
-  #team-app .x-info{display:none!important}
-  #team-app .x-dlgs{max-height:none!important;height:auto!important;min-height:0!important;overflow:hidden}
-  #team-app .x-thread{height:auto!important;min-height:0!important}
   #chat-app .chat-wrap{height:var(--chat-h,calc(100dvh - 160px))!important;min-height:420px}
 }
 
@@ -1613,7 +1625,7 @@ body.kb-open .bottomnav{display:none!important}
     top:var(--vvtop,0px)!important;height:var(--vvh,100dvh)!important;min-height:0!important;max-height:none!important;margin:0!important;padding:0!important;
     z-index:70!important;display:flex!important;flex-direction:column!important;border:0!important;border-radius:0!important;box-shadow:none!important;
     background:var(--tg-bg)!important;overflow:hidden!important;transform:none!important}
-  html body #chat-app .chat-wrap.has-sel.has-sel>.chat-list,html body #team-app .x-chat.room-open.room-open>.x-dlgs,html body #team-app .x-chat.room-open.room-open>.x-info{display:none!important}
+  html body #chat-app .chat-wrap.has-sel.has-sel>.chat-list,html body #team-app .x-chat.room-open.room-open>.x-dlgs{display:none!important}
   html body #chat-app .chat-wrap.has-sel.has-sel>.chat-thread,html body #team-app .x-chat.room-open.room-open>.x-thread{display:flex!important;flex-direction:column!important;flex:1 1 auto!important;
     height:auto!important;min-height:0!important;max-height:none!important;border:0!important;border-radius:0!important;background:transparent!important;overflow:hidden!important}
   html body #chat-app .chat-wrap.has-sel.has-sel.show-info>.chat-thread{display:none!important}
@@ -1626,7 +1638,7 @@ body.kb-open .bottomnav{display:none!important}
   #chat-app #chatHead .hava{width:40px!important;height:40px!important;flex:none;font-size:1rem}
   #chat-app #chatHead .hmain{flex:1 1 auto;min-width:0}
   #team-app .x-th-h>div:not([class]){flex:1 1 auto;min-width:0}
-  #chat-app #chatHead .hmain b,#team-app .x-th-h b{display:block;font-size:1.02rem;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #chat-app #chatHead .hmain b{display:block;font-size:1.02rem;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   #chat-app #chatHead .hmain small,#team-app .x-th-h small{display:block;font-size:.8rem;color:var(--tg-time);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   #chat-app #chatHead #chatAv,#chat-app #chatHead #chatAvDel,#chat-app #chatHead #chatFlip,#chat-app #chatHead .chat-pill{display:none!important}
   #chat-app #chatHead .hbtn,#team-app .x-th-h .x-hbtn{width:38px!important;height:38px!important;border-radius:50%!important;flex:none}
@@ -1667,15 +1679,63 @@ body.kb-open .bottomnav{display:none!important}
     -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M3 20.5 21 12 3 3.5l2.5 7.2L15 12l-9.5 1.3z'/%3E%3C/svg%3E") center/contain no-repeat;
     mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M3 20.5 21 12 3 3.5l2.5 7.2L15 12l-9.5 1.3z'/%3E%3C/svg%3E") center/contain no-repeat}
   #chat-app .chat-wrap.has-sel.has-sel #chatComposer .chat-attach,#team-app .x-chat.room-open.room-open .x-comp .x-attach{flex:none!important;width:40px!important;height:40px!important;border:0!important;background:none!important;color:var(--tg-time)!important;padding:0!important}
-  #chat-app .chat-wrap.has-sel.has-sel #chatComposer #chatFileBar,#team-app .x-chat.room-open.room-open #tFiles{flex-basis:100%}
+  #chat-app .chat-wrap.has-sel.has-sel #chatComposer #chatFileBar{flex-basis:100%}
+  #team-app .x-chat.room-open.room-open .x-comp{position:relative!important}
+  #team-app .x-chat.room-open .x-comp #tIn{height:auto;max-height:min(120px,24cqh)!important}
 
-  #team-app .x-chat.room-open.room-open .x-comp .x-urgbtn{flex:none!important;width:40px!important;min-width:40px!important;height:40px!important;padding:0!important;border:0!important;border-radius:50%!important;background:none!important;color:var(--tg-time)!important;font-size:0!important;display:grid!important;place-items:center}
+  #team-app .x-chat.room-open.room-open .x-comp .x-urgbtn{flex:none!important;width:40px!important;min-width:40px!important;height:40px!important;padding:0!important;border:0!important;border-radius:50%!important;background:none!important;color:var(--tg-time)!important;font-size:0!important;display:flex!important;justify-content:center;gap:0}
   #team-app .x-chat.room-open.room-open .x-comp .x-urgbtn.on{background:color-mix(in srgb,var(--bad) 14%,transparent)!important;color:var(--bad)!important}
   #team-app .x-chat.room-open.room-open .x-comp .x-urgbtn svg{width:20px;height:20px}
   /* списки диалогов — плотные строки, как в Telegram */
   #team-app .x-chat:not(.room-open) .x-dlg{min-height:68px;padding:8px 12px!important;gap:12px!important;align-items:center!important}
   #team-app .x-chat:not(.room-open) .x-dlg .m b{font-size:1rem}
-  #team-app .x-chat:not(.room-open) .x-dlg .m span{font-size:.88rem;color:var(--tg-time);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}
+  #team-app .x-chat:not(.room-open) .x-dlg .m>span{font-size:.88rem;color:var(--tg-time);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}
+}
+
+/* Размеры диалога зависят и от боковых колонок, и от экранной клавиатуры. */
+@container team (max-height:380px){
+  body.kb-open #team-app>.wrap{padding-top:0}
+}
+.x-th-h .x-room-link{display:inline-flex;justify-content:center;gap:6px;width:auto;padding:0 10px;text-decoration:none;color:var(--blue);font-size:.82rem;font-weight:600;white-space:nowrap}
+.x-th-h .x-room-link+.x-hbtn,.x-th-h .x-room-link+.x-ainew{margin-left:0}
+@container team-thread (max-width:600px){
+  .x-th-h .x-room-link{width:36px;padding:0}
+  .x-room-link span{display:none}
+}
+@container team-thread (max-width:420px){
+  .x-th-h:has(.x-room-link) .x-rm{display:none}
+}
+@container team-thread (max-width:480px){
+  .x-th-h{padding:9px 10px;gap:8px}
+  .x-th-h .x-sumbtn{width:36px;padding:0;justify-content:center}
+  .x-th-h .x-sumbtn span{display:none}
+  .x-th-h .x-hbtn+.x-hbtn{margin-left:0}
+  .x-msgs{padding:9px 10px}
+  .x-msg{gap:7px}
+  .x-msg .bd{max-width:88%}
+  .x-comp{gap:6px;padding:8px}
+  .x-comp .x-urgbtn{width:44px;height:44px;justify-content:center;gap:0;padding:0;font-size:0}
+}
+@container team-thread (max-width:355px){
+  #team-app .x-th-h .x-rm{display:none}
+}
+@container team-thread (max-height:380px){
+  .x-filebar{padding-block:3px}
+  .x-replybar .x-quote{display:flex;align-items:center;gap:6px;margin:0}
+  .x-replybar .x-quote b{flex:none;max-width:55%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .x-th-h b{-webkit-line-clamp:1;white-space:nowrap;text-overflow:ellipsis}
+  .x-th-h{padding-block:6px}
+  .x-comp{padding-block:6px}
+}
+@container team-thread (max-height:280px){
+  #team-app .x-th-h small,.x-pinned{display:none}
+  #team-app #tThread .x-msgs{padding-block:3px!important}
+}
+@container team-thread (max-height:210px){
+  body.kb-open #team-app #tThread .x-th-h{display:none!important}
+}
+@media(min-width:761px) and (max-width:1350px){
+  .x-dlg{gap:7px;padding:10px}
 }
 
 /* Телефон: нижнее меню и кнопка «Новое сообщение» как в Telegram (29.10) — тонкая панель во всю ширину,
@@ -1691,7 +1751,8 @@ body.kb-open .bottomnav{display:none!important}
   html body .bottomnav.bottomnav .chat-badge,html body .bottomnav.bottomnav .nav-badge{position:absolute!important;top:0!important;left:calc(50% + 4px)!important;right:auto!important;margin:0!important;
     min-width:18px;height:18px;box-sizing:border-box;padding:0 5px!important;border-radius:9px!important;background:#e5483c!important;color:#fff!important;font-size:11px!important;font-weight:700;
     line-height:16px!important;text-align:center;border:1px solid var(--card)}
-  html body.shell #chat-app,html body.shell #team-app{padding-bottom:calc(53px + env(safe-area-inset-bottom))!important}
+  html body.shell #chat-app{padding-bottom:calc(53px + env(safe-area-inset-bottom))!important}
+  html body.shell #team-app{padding-bottom:calc(57px + env(safe-area-inset-bottom))!important}
   html body.shell.kb-open #chat-app,html body.shell.kb-open #team-app{padding-bottom:0!important}
   html body .wrap,html body #chat-app{padding-bottom:calc(72px + env(safe-area-inset-bottom))}
 }
@@ -1757,6 +1818,7 @@ body.kb-open .bottomnav{display:none!important}
 /* «Команда»: группа «Новые сообщения» сверху, «Убрать срочное», «снять» срочность (02.11) */
 .x-grp.new{color:var(--blue)}
 .x-grp.red{display:flex;align-items:center;gap:6px}
+#tUrgChip{display:flex;align-items:center;gap:5px;padding:0;border:0;background:none;color:var(--bad);cursor:pointer;font:inherit;letter-spacing:inherit;text-transform:inherit}
 .x-grp .x-urgclr{margin-left:auto;border:0;background:none;color:var(--muted);font:inherit;font-size:.72rem;font-weight:700;text-transform:none;letter-spacing:0;cursor:pointer;padding:2px 4px}
 .x-grp .x-urgclr:hover{color:var(--bad,#e5483c)}
 .x-dlg .x-urgx{margin-left:auto;flex:none;width:28px;height:28px;border:0;border-radius:50%;background:transparent;color:var(--muted);font-size:1.15rem;line-height:1;cursor:pointer}

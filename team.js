@@ -72,19 +72,29 @@
   var ROOM_IC = { general: "hash", buy: "wallet", calc: "calc", kp: "file", accounting: "briefcase" };
 
   function renderTeam() {
-    var el = $("team-app"), sub = "Внутренние чаты МПБ: общие вопросы, закупки, расчёты, КП, бухгалтерия и отдельный диалог по каждой задаче";
-    if (S.softBack) { S.softBack = false; return; }   // жест «назад» уже вернул к списку — перерисовка не нужна
+    var el = $("team-app"), sub = "Внутренние чаты МПБ";
+    if (S.softBack) { S.softBack = false; return; }
     if (!gate(el, "Команда", sub, renderTeam)) return;
     S.roomsJ = "";
     var q = /[?&]room=([^&]+)/.exec(location.hash); S.deep = !!q; if (q) S.cur = decodeURIComponent(q[1]);
-    el.innerHTML = head("Команда", sub, '<div class="x-chips"><span class="x-chip on" id="tUrgChip">' + ic("flame") + 'Срочное <b id="tUrgN">0</b></span></div>')
-      + '<div class="wrap"><div class="x-chat"><div class="x-dlgs"><div class="x-tabs" id="tTabs">' + [["all", "Все"], ["chan", "Каналы"], ["task", "Задачи"]].map(function (t) { return '<button type="button" data-t="' + t[0] + '" class="' + ((S.tab || "all") === t[0] ? "on" : "") + '">' + t[1] + "</button>"; }).join("") + '</div><div class="hd"><button class="x-btn primary" id="tTopic" style="justify-content:center">' + ic("plus") + 'Новый чат</button><button class="x-btn ghost" id="tNew" style="justify-content:center">' + ic("tasks") + 'Диалог по задаче</button><button class="x-btn ghost" id="tArch" style="justify-content:center" title="Архив каналов и чатов">📦 Архив</button></div><div class="sc" id="tRooms"></div></div><div class="x-thread" id="tThread"></div><div class="x-info" id="tInfo"></div></div></div>';
-    $("tNew").onclick = newTaskRoom;
-    $("tTopic").onclick = topicDialog;
-    if (C.me && C.me.role === "engineer") el.querySelector(".x-dlgs .hd").style.display = "none";   // инженер ТО — только свой чат
-    $("tUrgChip").onclick = function () { var r = S.rooms.filter(function (x) { return x.urgent_open > 0; })[0]; if (r) openRoom(r.id); };
+    var engineer = C.me && C.me.role === "engineer";
+    el.innerHTML = '<div class="wrap"><div class="x-chat"><div class="x-dlgs" role="region" aria-label="Чаты команды">'
+      + (engineer ? "" : '<div class="x-room-tools" role="group" aria-label="Действия с чатами">'
+        + '<button type="button" class="x-btn primary" id="tTopic">' + ic("plus") + 'Новый чат</button>'
+        + '<button type="button" class="x-btn ghost" id="tNew" title="Диалог по задаче" aria-label="Диалог по задаче">' + ic("tasks") + 'По задаче</button>'
+        + '<button type="button" class="x-btn ghost" id="tArch" title="Архив каналов и чатов" aria-pressed="false">' + ic("archive") + 'Архив</button></div>')
+      + '<div class="x-tabs" id="tTabs"><button type="button" data-t="all">Все</button><button type="button" data-t="chan">Каналы</button><button type="button" data-t="task">Задачи</button></div>'
+      + '<div class="sc" id="tRooms"></div></div><div class="x-thread" id="tThread"></div></div></div>';
+    $("tTabs").querySelectorAll("button").forEach(function (b) {
+      b.onclick = function () { S.archView = false; S.tab = b.dataset.t; paintRooms(); $("tRooms").scrollTop = 0; };
+    });
+    if (!engineer) {
+      $("tNew").onclick = newTaskRoom;
+      $("tTopic").onclick = topicDialog;
+      $("tArch").onclick = function () { S.archView = !S.archView; paintRooms(); $("tRooms").scrollTop = 0; };
+    }
     loadRooms().then(function () { if (!S.rooms.some(function (r) { return r.id === S.cur; })) S.cur = S.rooms.some(function (r) { return r.id === "general"; }) ? "general" : ((S.rooms[0] || {}).id || "general"); openRoom(S.cur, true); }).catch(function (e) { $("tThread").innerHTML = '<div class="x-empty" style="padding:40px">' + E(e) + "</div>"; });
-    C.call("/auth/users", { auth: false }).then(function (n) { S.users = n; paintInfo(); }).catch(function () {});
+    C.call("/auth/users", { auth: false }).then(function (n) { S.users = n; }).catch(function () {});
   }
   /* Новые события приходят через общий опрос /sync: изменилась версия «Команды» — один запрос за открытым чатом */
   function pollRoom(v) {
@@ -211,7 +221,7 @@
   }
   function roomItem(r) {
     var hasU = r.urgent_open > 0, last = r.last, ai = r.kind === "ai", archived = !!r.archived;
-    var archB = ai ? "" : '<button type="button" class="x-archb" data-arch="' + E(r.id) + '" title="' + (archived ? "Вернуть из архива" : "В архив") + '">' + (archived ? "↩" : "📦") + "</button>";
+    var archB = ai ? "" : '<button type="button" class="x-archb" data-arch="' + E(r.id) + '" title="' + (archived ? "Вернуть из архива" : "В архив") + '">' + ic(archived ? "undo" : "archive") + "</button>";
     return '<div class="x-dlg ' + (r.id === S.cur ? "on " : "") + (ai ? "ai" : "") + '" data-r="' + E(r.id) + '">' + roomAv(r, r.kind === "task" ? "task" : ai ? "ai" : "") + '<div class="m"><b>' + E(r.name) + (ai ? '<span class="x-aitag">ИИ</span>' : "") + (hasU ? '<span class="x-flame">' + ic("flame") + "</span>" : "") + "</b><span>" + (last ? E(last.user) + ": " + E(last.text) : E(r.descr)) + '</span></div><div class="tm">' + (last ? when(last.ts) : "") + "<br>" + (r.unread ? '<span class="x-un ' + (hasU ? "red" : "") + '">' + r.unread + "</span>" : "") + "</div>" + archB + "</div>";
   }
   function paintRooms() {
@@ -220,29 +230,23 @@
     var inArch = function (r) { return !!r.archived; };
     var rooms = S.rooms.filter(function (r) { return S.archView ? inArch(r) : !inArch(r); });
     var urg = rooms.filter(function (r) { return r.urgent_open > 0; }), n = urg.reduce(function (a, r) { return a + r.urgent_open; }, 0);
-    if ($("tUrgN")) $("tUrgN").textContent = n;
     var aiRooms = rooms.filter(function (r) { return r.kind === "ai"; });
     function isNew(r) { return r.unread > 0 && r.kind !== "ai" && (!S.tab || S.tab === "all" || S.tab === r.kind); }
     var fresh = rooms.filter(isNew).sort(function (a, b) { return (b.last ? b.last.ts : 0) - (a.last ? a.last.ts : 0); });
-    el.innerHTML = (S.archView ? '<div class="x-grp">📦 Архив</div>' : "")
+    el.innerHTML = (S.archView ? '<div class="x-grp">Архив</div>' : "")
       + (fresh.length ? '<div class="x-grp new">' + ic("chat") + "Новые сообщения</div>" + fresh.map(roomItem).join("") : "")
       + (aiRooms.length ? '<div class="x-grp ai">' + ic("zap") + "ИИ-помощник</div>" + aiRooms.map(roomItem).join("") : "")
-      + (urg.length ? '<div class="x-grp red">' + ic("flame") + 'Срочное<button type="button" class="x-urgclr" data-uc="" title="Отметить все срочные прочитанными — уйдут из списка">Убрать все</button></div>' + urg.map(function (r) { return '<div class="x-dlg" data-r="' + E(r.id) + '"><span data-i="!" class="x-rm red">' + ic("flame") + '</span><div class="m"><b>' + E(r.name) + "</b><span>" + E(r.last ? r.last.user + ": " + r.last.text : "") + '</span></div><button type="button" class="x-urgx" data-uc="' + E(r.id) + '" title="Убрать срочное в этом чате" aria-label="Убрать срочное">×</button></div>'; }).join("") : "")
+      + (urg.length ? '<div class="x-grp red"><button type="button" id="tUrgChip" title="Открыть первое срочное сообщение">' + ic("flame") + 'Срочное · ' + n + '</button><button type="button" class="x-urgclr" data-uc="" title="Отметить все срочные прочитанными — уйдут из списка">Убрать все</button></div>' + urg.map(function (r) { return '<div class="x-dlg" data-r="' + E(r.id) + '"><span data-i="!" class="x-rm red">' + ic("flame") + '</span><div class="m"><b>' + E(r.name) + "</b><span>" + E(r.last ? r.last.user + ": " + r.last.text : "") + '</span></div><button type="button" class="x-urgx" data-uc="' + E(r.id) + '" title="Убрать срочное в этом чате" aria-label="Убрать срочное">×</button></div>'; }).join("") : "")
       + (S.tab === "task" ? "" : '<div class="x-grp">' + (S.archView ? "Архив · каналы" : "Каналы") + '</div>' + rooms.filter(function (r) { return r.kind === "chan" && !isNew(r); }).map(roomItem).join(""))
-      + (S.tab === "chan" ? "" : '<div class="x-grp">' + (S.archView ? "Архив · диалоги" : "Диалоги по задачам") + '</div>' + (rooms.filter(function (r) { return r.kind === "task" && !isNew(r); }).map(roomItem).join("") || '<p class="x-empty" style="padding:14px">' + (S.archView ? "Архив пуст" : "Пока нет. Нажмите «Диалог по задаче» или «Обсуждение» в карточке задачи") + "</p>"));
-    var tb = $("tTabs");
-    if (tb) {
-      tb.innerHTML = [["all", "Все"], ["chan", "Каналы"], ["task", "Задачи"]].map(function (t) { return '<button type="button" data-t="' + t[0] + '" class="' + (!S.archView && (S.tab || "all") === t[0] ? "on" : "") + '">' + t[1] + "</button>"; }).join("");
-      tb.querySelectorAll("button").forEach(function (b) {
-        b.onclick = function () {
-          if (b.dataset.t === "arch") S.archView = !S.archView;
-          else { S.tab = b.dataset.t; S.archView = false; }
-          paintRooms();
-        };
-      });
-    }
+      + (S.tab === "chan" ? "" : '<div class="x-grp">' + (S.archView ? "Архив · диалоги" : "Диалоги по задачам") + '</div>' + (rooms.filter(function (r) { return r.kind === "task" && !isNew(r); }).map(roomItem).join("") || '<p class="x-empty" style="padding:14px">' + (S.archView ? "Архив пуст" : "Пока нет. Нажмите «По задаче» или «Обсуждение» в карточке задачи") + "</p>"));
+    var active = S.archView ? "arch" : (S.tab || "all");
+    $("tTabs").querySelectorAll("button").forEach(function (b) { b.classList.toggle("on", b.dataset.t === active); });
     var ab = $("tArch");
-    if (ab) { ab.classList.toggle("on", S.archView); ab.textContent = S.archView ? "← К списку" : "📦 Архив"; ab.onclick = function () { S.archView = !S.archView; paintRooms(); }; }
+    if (ab) {
+      ab.setAttribute("aria-pressed", String(S.archView));
+      ab.title = S.archView ? "Вернуться к списку чатов" : "Архив каналов и чатов";
+    }
+    if ($("tUrgChip")) $("tUrgChip").onclick = function () { openRoom(urg[0].id); };
     el.querySelectorAll(".x-dlg").forEach(function (d) { d.onclick = function () { openRoom(d.dataset.r); }; });
     el.querySelectorAll("[data-arch]").forEach(function (b) {
       b.onclick = function (e) { e.stopPropagation(); archToggle(b.getAttribute("data-arch")); };
@@ -287,7 +291,7 @@
     paintRooms();
     $("tThread").innerHTML = '<div class="x-empty" style="padding:40px">Загрузка…</div>';
     return C.call("/team/rooms/" + encodeURIComponent(id) + "/messages").then(function (ms) {
-      S.msgs = ms; S.lastId = ms.length ? ms[ms.length - 1].id : 0; S.aiTasks = {}; S.teamV = (C.sync || {}).team_v; paintThread(); paintInfo(); loadAiTasks();
+      S.msgs = ms; S.lastId = ms.length ? ms[ms.length - 1].id : 0; S.aiTasks = {}; S.teamV = (C.sync || {}).team_v; paintThread(); loadAiTasks();
       if (!roomVisible()) return;                     // на телефоне открыт список — сообщения ещё никто не видел
       return C.call("/team/rooms/" + encodeURIComponent(id) + "/read", { body: {} }).then(loadRooms).then(function () { C.refresh(); });
     }).catch(function (e) { $("tThread").innerHTML = '<div class="x-empty" style="padding:40px">' + E(e) + "</div>"; });
@@ -310,7 +314,7 @@
   function paintFiles() {
     var b = $("tFiles"); if (!b) return;
     b.hidden = !S.files.length;
-    b.innerHTML = S.files.map(function (f, i) { return '<span class="x-fchip">' + ic("file") + '<span class="fn">' + E(f.name) + "</span><small>" + fsize(f.size) + '</small><button type="button" data-x="' + i + '" title="Убрать">×</button></span>'; }).join("");
+    b.innerHTML = S.files.map(function (f, i) { return '<span class="x-fchip" title="' + E(f.name) + '">' + ic("file") + '<span class="fn">' + E(f.name) + "</span><small>" + fsize(f.size) + '</small><button type="button" data-x="' + i + '" aria-label="Убрать ' + E(f.name) + '">×</button></span>'; }).join("");
     Array.prototype.forEach.call(b.querySelectorAll("[data-x]"), function (x) { x.onclick = function () { S.files.splice(+x.dataset.x, 1); paintFiles(); }; });
   }
   function readB64(f) {
@@ -344,7 +348,7 @@
       var name = $("tpName").value.trim(); if (!name) { $("tpErr").textContent = "Введите название чата"; return; }
       $("tpGo").disabled = true;
       C.call("/team/rooms/topic", { body: { name: name, descr: $("tpDescr").value.trim(), icon: sel.icon, color: sel.color } }).then(function (r) {
-        T.closeModal(); S.tab = "all"; return loadRooms().then(function () { openRoom(r.id); });
+        T.closeModal(); S.tab = "all"; S.archView = false; return loadRooms().then(function () { openRoom(r.id); });
       }).catch(function (e) { $("tpErr").textContent = E(e); $("tpGo").disabled = false; });
     };
   }
@@ -563,7 +567,16 @@
     Object.keys(old).forEach(function (k) { old[k].remove(); });
   }
   function headHtml(room, ai) {
-    return '<div class="x-th-h"><button type="button" class="x-back" id="tBack" aria-label="К списку чатов">←</button>' + roomAv(room, room.kind === "task" ? "task" : ai ? "ai" : "") + "<div><b>" + E(room.name) + "</b><small>" + E(room.descr) + "</small></div>" + (ai ? '<button type="button" class="x-btn ghost x-ainew" id="tAiNew" title="Следующее сообщение начнёт новое КП">Новое КП</button>' : "") + (!ai && !S.aiOff ? '<button type="button" class="x-hbtn x-sumbtn" id="tSum" title="ИИ: кратко — что решили, кому что поручили" aria-label="Кратко: что решили">' + ic("zap") + "<span>Кратко</span></button>" : "") + (C.me && C.me.role === "admin" && !ai ? '<button type="button" class="x-hbtn" id="tStyle" title="Картинка чата" aria-label="Картинка чата">' + ic("layers") + "</button>" : "") + "</div>";
+    var task = room.kind === "task" && room.task_row;
+    var link = ai ? "#/kpc" : task ? "#/task/" + encodeURIComponent(room.task_row) : "";
+    var caption = ai ? "Конструктор КП" : "Карточка задачи";
+    return '<div class="x-th-h"><button type="button" class="x-back" id="tBack" aria-label="К списку чатов">←</button>'
+      + roomAv(room, room.kind === "task" ? "task" : ai ? "ai" : "")
+      + '<div><b title="' + E(room.name) + '">' + E(room.name) + '</b><small title="' + E(room.descr) + '">' + E(room.descr) + "</small></div>"
+      + (link ? '<a class="x-hbtn x-room-link" href="' + link + '" title="' + caption + '" aria-label="' + caption + '">' + ic(ai ? "file" : "tasks") + "<span>" + caption + "</span></a>" : "")
+      + (ai ? '<button type="button" class="x-btn ghost x-ainew" id="tAiNew" title="Следующее сообщение начнёт новое КП">Новое КП</button>' : "")
+      + (!ai && !S.aiOff ? '<button type="button" class="x-hbtn x-sumbtn" id="tSum" title="ИИ: кратко — что решили, кому что поручили" aria-label="Кратко: что решили">' + ic("zap") + "<span>Кратко</span></button>" : "")
+      + (C.me && C.me.role === "admin" && !ai ? '<button type="button" class="x-hbtn" id="tStyle" title="Картинка чата" aria-label="Картинка чата">' + ic("layers") + "</button>" : "") + "</div>";
   }
   function pinHtml(pin) { return pin ? '<div class="x-pinned">' + ic("flame") + "<span>Срочное: " + E(pin.text) + "</span></div>" : ""; }
   function wireHead(room) {
@@ -580,6 +593,15 @@
       if (p) { var t = document.createElement("template"); t.innerHTML = p; el.insertBefore(t.content.firstElementChild, box); }
     }
   }
+  // При смене закрепления или реакций выше места чтения сохраняем строку на экране.
+  function readingAnchor(box) {
+    var top = box.getBoundingClientRect().top;
+    for (var n = box.firstElementChild; n; n = n.nextElementSibling) {
+      if (!n.dataset.mid) continue;
+      var r = n.getBoundingClientRect();
+      if (r.bottom > top) return { id: n.dataset.mid, top: r.top };
+    }
+  }
   function paintThread(keep) {
     var el = $("tThread"); if (!el) return;
     var room = S.rooms.filter(function (r) { return r.id === S.cur; })[0] || { name: "Чат", descr: "", kind: "chan", id: S.cur };
@@ -588,14 +610,23 @@
     var box = el.querySelector(".x-msgs");
     if (box && $("tIn") && el.__room === room.id) {   // чат уже открыт — трогаем только то, что изменилось
       var bottom = box.clientHeight ? box.scrollHeight - box.scrollTop - box.clientHeight < 80 : box.__stick !== false;
+      var anchor = keep && !bottom && box.clientHeight && readingAnchor(box);
       paintTop(el, room, ai, pin); patchFeed(box, feedItems(room, ai)); wireFeed(box);
       if (!keep || bottom) mpbStick(box);
+      else if (anchor) {
+        var msg = box.querySelector('[data-mid="' + anchor.id + '"]');
+        if (msg) box.scrollTop += msg.getBoundingClientRect().top - anchor.top;
+      }
       return;
     }
     var val = draftGet(room.id);
     el.__room = room.id; el.__head = headHtml(room, ai); el.__pin = pinHtml(pin);
     el.innerHTML = el.__head + el.__pin + '<div class="x-msgs"></div>'
-      + '<div class="x-replybar" id="tReply" hidden></div><div class="x-filebar" id="tFiles" hidden></div><div class="x-comp"><input type="file" id="tFile" multiple hidden><button type="button" class="x-attach" id="tAttach" title="Прикрепить файлы (до 10 штук, 10 МБ каждый)" aria-label="Прикрепить файл">' + ic("clip") + '</button><textarea id="tIn" rows="1" placeholder="' + (ai ? "Какое КП сделать? Услуги, объект, адрес, цена, срок" : window.innerWidth <= 760 ? "Сообщение" : window.innerWidth <= 1180 ? "Сообщение… (@Имя — упомянуть)" : "Написать в «" + E(room.name) + "»… (Enter — отправить, Shift+Enter — новая строка, @Имя — упомянуть)") + '" autocomplete="off"></textarea>' + (ai ? "" : '<button class="x-urgbtn ' + (S.urg ? "on" : "") + '" id="tUrg" title="Срочное: придёт всем участникам, даже в тихие часы">' + ic("flame") + "Срочное</button>") + '<button class="x-btn primary" id="tSend" style="padding:12px 14px">' + ic("send") + "</button></div>";
+      + '<div class="x-replybar" id="tReply" hidden></div><div class="x-filebar" id="tFiles" hidden></div>'
+      + '<div class="x-comp"><input type="file" id="tFile" multiple hidden><button type="button" class="x-attach" id="tAttach" title="Прикрепить файлы (до 10 штук, 10 МБ каждый)" aria-label="Прикрепить файл">' + ic("clip") + '</button>'
+      + '<textarea id="tIn" rows="1" aria-label="Сообщение" placeholder="' + (ai ? "Опишите КП" : "Сообщение") + '" title="' + (ai ? "Услуги, объект, адрес, цена, срок" : "Enter — отправить, Shift+Enter — новая строка, @Имя — упомянуть") + '" autocomplete="off"></textarea>'
+      + (ai ? "" : '<button class="x-urgbtn ' + (S.urg ? "on" : "") + '" id="tUrg" title="Срочное: придёт всем участникам, даже в тихие часы">' + ic("flame") + "Срочное</button>")
+      + '<button class="x-btn primary" id="tSend" aria-label="Отправить" style="padding:12px 14px">' + ic("send") + "</button></div>";
     var m = el.querySelector(".x-msgs"); patchFeed(m, feedItems(room, ai)); wireFeed(m); mpbStick(m);
     wireHead(room);
     $("tIn").value = val;
@@ -611,13 +642,26 @@
     $("tIn").onpaste = function (e) { var fl = e.clipboardData && e.clipboardData.files; if (fl && fl.length) { e.preventDefault(); addFiles(fl); } };
     mentionBox($("tIn"));
     var tin = $("tIn");
-    function grow() { tin.style.height = "auto"; tin.style.height = Math.min(tin.scrollHeight, Math.round(window.innerHeight * 0.4)) + "px"; }
-    tin.addEventListener("input", function () { grow(); draftSet(S.cur, tin.value); }); setTimeout(grow, 0);
+    tin.addEventListener("input", function () { draftSet(S.cur, tin.value); });
+    if (!nativeGrow) {
+      tin.addEventListener("input", growInput);
+      growInput();
+    }
     tin.onkeydown = function (e) {
       if (e.key === "Enter" && !e.shiftKey && !e.isComposing && !(document.getElementById("tMent") && document.getElementById("tMent").children.length)) { e.preventDefault(); send(); }
     };
     if ($("tUrg")) $("tUrg").onclick = function () { S.urg = !S.urg; this.classList.toggle("on", S.urg); };
   }
+  // Браузеры без field-sizing:content. Верхний предел задаёт CSS по высоте видимой части чата.
+  function growInput() {
+    var tin = $("tIn");
+    if (!tin || !tin.clientWidth) return;
+    tin.style.height = "auto";
+    if (tin.value) tin.style.height = (tin.scrollHeight + tin.offsetHeight - tin.clientHeight) + "px";
+  }
+  var nativeGrow = CSS.supports("field-sizing", "content");
+  if (!nativeGrow) window.addEventListener("resize", growInput);
+
   /* подсказка имён по «@»: выбираете сотрудника — имя подставляется в сообщение */
   function mentionBox(inp) {
     var box = document.createElement("div"); box.id = "tMent"; box.className = "x-ment";
@@ -628,7 +672,7 @@
       var name = list[i]; if (!name) return;
       var v = inp.value, caret = inp.selectionStart;
       inp.value = v.slice(0, from) + "@" + name + " " + v.slice(caret);
-      var pos = from + name.length + 2; inp.focus(); inp.setSelectionRange(pos, pos); close();
+      var pos = from + name.length + 2; inp.focus(); inp.setSelectionRange(pos, pos); close(); inp.dispatchEvent(new Event("input"));
     }
     function update() {
       var caret = inp.selectionStart, before = inp.value.slice(0, caret), m = before.match(/(^|\s)@([^\s@]*)$/);
@@ -692,33 +736,24 @@
         S.files = fs; S.reply = reply; S.urg = urgent; paintFiles(); paintReply(); toast("Не отправлено: " + e);
       })
       .then(function () { S.sending = false; });
-  }  function paintInfo() {
-    var el = $("tInfo"); if (!el) return;
-    var room = S.rooms.filter(function (r) { return r.id === S.cur; })[0], urgs = S.msgs.filter(function (m) { return m.urgent; });
-    if (room && room.kind === "ai") {
-      el.innerHTML = '<div><h6>О чате</h6><p style="font-size:.86rem;color:var(--muted);margin:0">Ваш личный чат с ИИ-помощником — его видите только вы. Готовое КП открывается в «Конструкторе КП», попадает в «Реестр КП» и в «Версии КП».</p></div>'
-        + '<div><h6>Можно писать</h6><p style="font-size:.86rem;color:var(--muted);margin:0">«КП на проект АПС для …, адрес …, 80 000, срок 20 р.д.»<br>«цена 60 000», «добавь ТО огнетушителей ОП-4 — 6 шт.»<br>«пришли в ворде», «пришли pdf и word»</p></div>'
-        + '<div><a class="x-linkcard" href="#/kpc"><span class="x-rm ai">' + ic("file") + "</span><span><b>Конструктор КП</b><small>Открыть текущее КП</small></span></a></div>";
-      return;
-    }
-    el.innerHTML = (room && room.kind === "task" ? '<div><h6>Задача</h6><a class="x-linkcard" href="#/task/' + room.task_row + '"><span class="x-rm task">' + ic("tasks") + "</span><span><b>" + E(room.name) + "</b><small>Открыть карточку задачи</small></span></a></div>" : '<div><h6>О канале</h6><p style="font-size:.86rem;color:var(--muted);margin:0">' + E(room ? room.descr : "") + "</p></div>")
-      + "<div><h6>Сотрудники</h6>" + (S.users.map(function (n) { return '<div class="x-member">' + ava(n, "sm") + E(n) + (C.me && n === C.me.name ? '<small style="margin-left:auto;color:var(--muted)">вы</small>' : "") + "</div>"; }).join("") || '<p class="x-empty" style="padding:6px">—</p>') + "</div>"
-      + "<div><h6>Срочные в этом чате</h6>" + (urgs.slice(-4).map(function (m) { return '<div class="x-linkcard" style="background:var(--bad-l);border-color:transparent;color:var(--bad)">' + ic("flame") + "<span><b>" + E(m.user) + '</b><small style="color:inherit;opacity:.8">' + E(m.text.slice(0, 80)) + "</small></span></div>"; }).join("") || '<p style="font-size:.84rem;color:var(--muted);margin:0">Пока нет</p>') + "</div>";
   }
   function newTaskRoom() {
     xmodal('<h3>Диалог по задаче</h3><p class="x-sub">Выберите задачу — для неё создастся отдельный чат команды</p><div class="x-field"><input type="text" id="tFind" placeholder="Поиск по заказчику или адресу…"></div><div id="tList" style="max-height:50vh;overflow:auto"><div class="x-empty">Загрузка…</div></div><div class="x-row"><button class="x-btn ghost" onclick="MPBT.closeModal()">Закрыть</button></div>', true);
-    var all = [];
+    var all = [], list = $("tList");
     function paint() {
+      if (!list.isConnected) return;
       var q = ($("tFind").value || "").toLowerCase();
-      $("tList").innerHTML = all.filter(function (t) { return !q || (t.customer + " " + t.address).toLowerCase().indexOf(q) >= 0; }).slice(0, 60).map(function (t) { return '<div class="x-linkcard" data-t="' + t.row + '"><span class="x-rm task" style="--tc:' + (window.wtColor ? wtColor(t.workType) : "var(--blue)") + '">' + ic("tasks") + "</span><span><b>" + E(t.customer) + "</b><small>" + E(t.workType || "") + " · " + E(t.address || "") + "</small></span></div>"; }).join("") || '<div class="x-empty">Ничего не найдено</div>';
-      $("tList").querySelectorAll("[data-t]").forEach(function (n) { n.onclick = function () { var t = all.filter(function (x) { return x.row === +n.dataset.t; })[0]; T.closeModal(); T.openTaskRoom(t.row, t.customer); }; });
+      list.innerHTML = all.filter(function (t) { return !q || (t.customer + " " + t.address).toLowerCase().indexOf(q) >= 0; }).slice(0, 60).map(function (t) { return '<div class="x-linkcard" data-t="' + t.row + '"><span class="x-rm task" style="--tc:' + (window.wtColor ? wtColor(t.workType) : "var(--blue)") + '">' + ic("tasks") + "</span><span><b>" + E(t.customer) + "</b><small>" + E(t.workType || "") + " · " + E(t.address || "") + "</small></span></div>"; }).join("") || '<div class="x-empty">Ничего не найдено</div>';
+      list.querySelectorAll("[data-t]").forEach(function (n) { n.onclick = function () { var t = all.filter(function (x) { return x.row === +n.dataset.t; })[0]; T.closeModal(); T.openTaskRoom(t.row, t.customer); }; });
     }
-    callServer("api_listTasks").then(function (ts) { all = ts.filter(function (t) { return !t.closed; }); paint(); }).catch(function (e) { $("tList").innerHTML = '<div class="x-empty">' + E(e) + "</div>"; });
+    callServer("api_listTasks").then(function (ts) { all = ts.filter(function (t) { return !t.closed; }); paint(); }).catch(function (e) { list.innerHTML = '<div class="x-empty">' + E(e) + "</div>"; });
     $("tFind").oninput = paint;
   }
   T.openTaskRoom = function (row, customer) {
     C.requireLogin().then(function () { return C.call("/team/rooms", { body: { task_row: row, name: customer } }); }).then(function (r) {
-      if (cur() === "team") { S.cur = r.id; renderTeam(); try { history.replaceState(null, "", "#/team?room=" + r.id); } catch (e) {} } else location.hash = "#/team?room=" + r.id;
+      S.archView = false; S.tab = "all";
+      if (cur() !== "team") { location.hash = "#/team?room=" + encodeURIComponent(r.id); return; }
+      return loadRooms().then(function () { if (cur() === "team") return openRoom(r.id); });
     }).catch(function (e) { if (e !== "cancel") toast(String(e)); });
   };
 

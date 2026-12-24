@@ -330,7 +330,7 @@ textarea{resize:vertical;min-height:64px}
 .kp-mail form{display:grid;gap:9px}.kp-mail label{display:grid;gap:4px}.kp-mail .actions{align-items:center}.kp-mail input[type=email]{border:1px solid var(--line);border-radius:8px;padding:9px;background:var(--card);color:var(--ink);width:100%}
 @media(max-width:800px){#kpreg-app .kp-work{grid-template-columns:1fr}.kp-queue{max-height:210px;overflow:auto}}
 </style>
-<link rel="stylesheet" href="theme-v2.css?v=20261130a">
+<link rel="stylesheet" href="theme-v2.css?v=20261224team">
 <script src="task-request.js?v=20261205"></script>
 <script>try{var __t=localStorage.getItem("mpb_theme");if(__t)document.documentElement.setAttribute("data-theme",__t)}catch(e){}</script>
 </head>
@@ -410,6 +410,7 @@ var ICONS={
   cal:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 11h18"/>',
   bell:'<path d="M6 8a6 6 0 0112 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a2 2 0 003.4 0"/>',
   plus:'<path d="M12 5v14M5 12h14"/>',
+  archive:'<rect x="3" y="4" width="18" height="4" rx="1"/><path d="M5 8v10a2 2 0 002 2h10a2 2 0 002-2V8M10 12h4"/>',
   trash:'<path d="M4 7h16M10 11v6M14 11v6M5 7l1 13a2 2 0 002 2h8a2 2 0 002-2l1-13M9 7V4h6v3"/>',
   repeat:'<path d="M17 2l4 4-4 4M3 11V9a3 3 0 013-3h15M7 22l-4-4 4-4M21 13v2a3 3 0 01-3 3H3"/>',
   menu:'<path d="M4 6h16M4 12h16M4 18h16"/>',
@@ -1048,7 +1049,7 @@ function globalRouter(){
   document.getElementById("cal-app").style.display = (sec === "cal") ? "block" : "none";
   document.getElementById("my-app").style.display = (sec === "my") ? "block" : "none";
   if ((sec === "dash" || sec === "cal" || sec === "my") && window.MPBX && window.MPBX.render) window.MPBX.render(sec);
-  document.getElementById("team-app").style.display = (sec === "team") ? "block" : "none";
+  document.getElementById("team-app").style.display = (sec === "team") ? "flex" : "none";
   document.getElementById("log-app").style.display = (sec === "log") ? "block" : "none";
   document.getElementById("me-app").style.display = (sec === "me") ? "block" : "none";
   document.getElementById("auto-app").style.display = (sec === "auto") ? "block" : "none";
@@ -3152,7 +3153,7 @@ document.addEventListener('DOMContentLoaded', () => { if (sectionForHash(locatio
 #apiModal button{padding:9px 16px;border-radius:8px;font:inherit;cursor:pointer;border:1px solid #b9c4d0;background:var(--card);color:var(--ink)}
 #apiModal button.ok{background:var(--blue);border-color:var(--blue);color:#fff;font-weight:600}
 </style>
-<script src="chat.js?v=20261220simple"></script>
+<script src="chat.js?v=20261224team"></script>
 <button id="apiGear" title="Настройки подключения" aria-label="Настройки">⚙</button>
 <div id="apiModal"><div class="box">
   <h2>Подключение к таблице</h2>
@@ -3213,12 +3214,13 @@ document.addEventListener('DOMContentLoaded', () => { if (sectionForHash(locatio
       var was = document.body.classList.contains("kb-open"), opened = kb && !was;
       if (kb !== was) document.body.classList.toggle("kb-open", kb);
       if (opened || lastH !== h) {                           // клавиатура открылась / высота окна изменилась — последнее сообщение остаётся на виду
-        var ms = document.querySelector('#chat-app .chat-wrap.has-sel #chatMsgs, #team-app .x-chat.room-open .x-msgs');
+        // В «Команде» положение ленты при смене высоты уже поддерживает mpbStick.
+        var ms = document.querySelector('#chat-app .chat-wrap.has-sel #chatMsgs');
         if (ms && (opened || ms.scrollHeight - ms.scrollTop - ms.clientHeight < 160)) ms.scrollTop = ms.scrollHeight;
       }
       lastH = h;
       if (innerWidth <= 760) return;                         // на телефоне окно чата раскладывается само (body.shell в theme-v2.css)
-      var box = document.querySelector('#team-app:not([style*="none"]) .x-chat, #chat-app:not([style*="none"]) .chat-wrap');
+      var box = document.querySelector('#chat-app:not([style*="none"]) .chat-wrap');
       if (box) {
         var nav = document.getElementById("bottomnav"), navOn = nav && !kb && getComputedStyle(nav).display !== "none";
         var t = box.getBoundingClientRect().top + window.scrollY, bottomGap = navOn ? innerHeight - nav.getBoundingClientRect().top + 10 : 16;
@@ -3242,7 +3244,7 @@ document.addEventListener('DOMContentLoaded', () => { if (sectionForHash(locatio
 <script src="crm.js?v=20261204a"></script>
 <script>["login","logout","ready"].forEach(function(event){MPBC.on(event,function(){renderSupplies(sectionForHash(location.hash)==="supplies" && !isEngineer());});});</script>
 <script src="extras.js?v=20261220sale"></script>
-<script src="team.js?v=20261130a"></script>
+<script src="team.js?v=20261224team"></script>
 <script src="auto.js?v=20261130a"></script>
 <script src="stages.js?v=20261204work"></script>
 <script src="clients.js?v=20261220simple"></script>
