@@ -115,6 +115,7 @@
       window.MPBT.util.toast(target.id===me?"Задача поставлена себе":"Поручение создано · "+target.name);
       C.fast?.();
       if(target.id===me)window.MPBX.refreshMine(true);
+      else window.MPBMyTasks?.assigned();
     };
     // В браузере телефона клавиатура может уменьшить только видимую часть страницы.
     // На стенде эта часть измеряется у родителя, поскольку CRM открыта во фрейме.

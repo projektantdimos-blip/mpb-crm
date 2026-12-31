@@ -123,13 +123,11 @@
       if(!title||!d||d<todayISO()){status.textContent="Укажите действие и дату не раньше сегодняшней.";return;}
       const days=Math.round((Date.parse(d)-Date.parse(todayISO()))/86400000);
       const changed=opt!==options[0]||title!==opt.action||d!==opt.date;
-      const tm=d===todayISO()?new Date().toTimeString().slice(0,5):"10:00";
-      const fire=d===todayISO()?Math.floor(Date.now()/1000)+60:Math.floor(new Date(d+"T"+tm).getTime()/1000);
+      const tm=d===todayISO()?new Date(Date.now()+10860000).toISOString().slice(11,16):"10:00";
       const client=String(ctx.name||ctx.phone||"").trim();
-      const label=client.slice(0,Math.min(96,296-title.length));
       lock(true);status.textContent="Сохраняю…";
       try{
-        await MPBC.call("/reminders",{body:{title:[label,title].filter(Boolean).join(" · "),d,tm,fire_ts:fire,task_label:client.slice(0,120)}});
+        await MPBC.call("/my-tasks/step",{body:{title,d,tm,task:Number(ctx.task)||0,thread:ctx.threadId||"",customer:client.slice(0,120)}});
       }catch(e){
         lock(false);status.textContent="Не удалось сохранить. "+String(e.message||e);return;
       }

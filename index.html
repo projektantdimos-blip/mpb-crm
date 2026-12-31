@@ -391,7 +391,7 @@ body.calculating #subnavM:empty{display:none}
 </div></div>
 <nav class="bottomnav" id="bottomnav" aria-label="Быстрый доступ"></nav>
 <dialog id="sbDrawer" aria-label="Меню CRM"></dialog>
-<script src="sidebar.js?v=tasks20261231b"></script>
+<script src="sidebar.js?v=my20261231c"></script>
 <script>
 var STAGES = JSON.parse('[{"name":"Договор Подписать","who":"Алексей"},{"name":"Собрать данные","who":"Алексей"},{"name":"Обследовать","who":"Алексей"},{"name":"Расчет","who":"Дмитрий"},{"name":"Проектирование","who":"Дмитрий"},{"name":"Проверка расчета","who":"Дмитрий"},{"name":"Закупка оборудования","who":"Дмитрий"},{"name":"Забрать оборудование и доставить на объект","who":"Алексей"},{"name":"Запустить монтаж","who":"Алексей"},{"name":"Сбор данных для исполнительной документации","who":"Алексей"},{"name":"Разработать исполняк","who":"Дмитрий"},{"name":"Печать документов","who":"Алексей"},{"name":"Сдача работ","who":"Алексей"},{"name":"Работа сдана","who":"Игорь"}]');
 var PERSON_COLOR = {"Алексей":"var(--blue)","Максим":"var(--orange)","Дмитрий":"var(--ok)","Игорь":"var(--warn)"};
@@ -1087,7 +1087,15 @@ function globalRouter(){
 }
 window.addEventListener("hashchange", globalRouter);
 window.__route = globalRouter;                             // crm.js перерисовывает разделы после входа и выхода (роль могла смениться)
-try { if ((!location.hash || location.hash === "#") && localStorage.getItem("mpb_session") && localStorage.getItem("mpb_role") !== "engineer") history.replaceState(null, "", "#/"); } catch(e){}   // главный экран — Задачи
+// Главная на компьютере. Явный переход в другой раздел или карточку сохраняется.
+function desktopHome(){return matchMedia("(min-width:901px)").matches;}
+function homeEntry(){return !location.hash || location.hash==="#/" || location.hash==="#";}
+try {
+  if (homeEntry() && localStorage.getItem("mpb_session")) {
+    if (desktopHome()) history.replaceState(null,"","#/my");
+    else if (!location.hash && !isEngineer()) history.replaceState(null,"","#/");
+  }
+} catch(e){}
 globalRouter();
 </script>
 <style>
@@ -3181,7 +3189,7 @@ document.addEventListener('DOMContentLoaded', () => { if (sectionForHash(locatio
 </style>
 <!-- Подключить меню до открытия диалога по прямой ссылке. -->
 <link rel="stylesheet" href="next-step.css?v=20261229a">
-<script src="quote-followup.js?v=20261229a"></script>
+<script src="quote-followup.js?v=my20261231c"></script>
 <script src="mail-view.js?v=20261231fullnav"></script>
 <script src="chat.js?v=20261231nav2"></script>
 <button id="apiGear" title="Настройки подключения" aria-label="Настройки">⚙</button>
@@ -3274,11 +3282,21 @@ document.addEventListener('DOMContentLoaded', () => { if (sectionForHash(locatio
 <script src="crm.js?v=bell20261231"></script>
 <link rel="stylesheet" href="bell.css?v=tasks20261231b">
 <script src="bell.js?v=tasks20261231b"></script>
-<script src="quick-task.js?v=tasks20261231b"></script>
-<script>MPBNav.init(MPBC);</script>
+<script src="quick-task.js?v=my20261231c"></script>
+<script>
+MPBNav.init(MPBC);
+MPBC.on("login",function(){
+  if (desktopHome() && homeEntry()) {
+    history.replaceState(null,"","#/my");
+    globalRouter();
+  }
+});
+</script>
 <script src="client-requests.js?v=20261229a"></script>
 <script>["login","logout","ready"].forEach(function(event){MPBC.on(event,function(){renderCalculations(sectionForHash(location.hash)==="calculations" && !isEngineer());renderSupplies(sectionForHash(location.hash)==="supplies" && !isEngineer());});});</script>
-<script src="extras.js?v=20261231nav2"></script>
+<link rel="stylesheet" href="my-tasks.css?v=my20261231c">
+<script src="my-tasks.js?v=my20261231c"></script>
+<script src="extras.js?v=my20261231c"></script>
 <script src="team.js?v=20261231nav2"></script>
 <script src="auto.js?v=20261231dialogs"></script>
 <script src="stages.js?v=20261204work"></script>

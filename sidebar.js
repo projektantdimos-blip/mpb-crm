@@ -58,7 +58,7 @@
     document.body.classList.toggle("sb-leader", admin);
     const oldScroll = $("sbList")?.scrollTop || 0;
     nav.innerHTML =
-      '<div class="sb-brand"><button data-home="'+(eng?'#/to':'#/')+'" title="МПБ"><img src="bear.png" alt="">МПБ</button>'+
+      '<div class="sb-brand"><button data-home="'+(!phone.matches?'#/my':eng?'#/to':'#/')+'" title="МПБ"><img src="bear.png" alt="">МПБ</button>'+
       '<button data-notif="1" title="Уведомления" aria-label="Уведомления">'+ico("bell")+'</button>'+
       '<button data-hide-menu aria-label="Закрыть меню">'+ico("close")+'</button></div>'+
       '<label class="sb-find">'+ico("search")+'<input type="search" aria-label="Найти раздел" id="sbFind" placeholder="Найти раздел"><kbd>/</kbd></label>'+

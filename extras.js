@@ -395,6 +395,7 @@
 
   X.badge = function () {
     var n = myList().filter(function (x) { return !x.done && (x.order || (pd(x.d) && pd(x.d) <= today())); }).length;
+    if (window.MPBMyTasks && srv() && !MPBC.isEngineer()) n = MPBMyTasks.count(n);
     document.querySelectorAll('#topnav button[data-goto="#/my"], #bottomnav button[data-goto="#/my"]').forEach(function (b) {
       var o = b.querySelector(".chat-badge"); if (o) o.remove();
       if (n) { var s = document.createElement("span"); s.className = "chat-badge"; s.textContent = n; b.appendChild(s); }
@@ -407,9 +408,16 @@
   function refreshMine() {
     return myLoad().then(function () { X.badge(); if (cur() === "my") paintMy(true); });
   }
-  X.refreshMine = function (showAll) { if (showAll) mySel = null; return refreshMine(); };
+  X.refreshMine = function (showAll) { if (showAll) mySel = null; window.MPBMyTasks?.refresh(); return refreshMine(); };
   function renderMy() {
     var el = mount("my-app");
+    if (window.MPBMyTasks && srv() && !MPBC.isEngineer()) {
+      var draft = myPrefill;
+      myPrefill = null;
+      MPBMyTasks.open(el,draft);
+      refreshMine();
+      return;
+    }
     mySel = null;
     el.innerHTML = head("Мои задачи", MPBC.isEngineer() ? "Назначенные вам задачи" : "Поручения и личные напоминания", "") + '<div class="wrap"><div id="myBody"></div></div>';
     paintMy();
