@@ -182,6 +182,7 @@
   C.refresh = function () {
     if (!C.loggedIn() || document.hidden) return Promise.resolve();
     return C.call("/sync").then(function (s) {
+      if (C.actionBell && Number.isInteger(s.bell_unread)) s.notif_unread=s.bell_unread;
       var prev = C.sync; C.sync = s; paintBadges();
       if (s.storage) setStorage(s.storage);
       if (s.data_v != null) { var dv = C.dataV; C.dataV = s.data_v; if (dv != null && dv !== s.data_v) emit("data", s); }   // кто-то изменил задачи/реестр
@@ -195,6 +196,7 @@
   function banners() { var b = $("xBanners"); if (!b) { b = document.createElement("div"); b.id = "xBanners"; b.className = "x-banners"; document.body.appendChild(b); } return b; }
   function urgentBanner(m) {
     var b = document.createElement("div"); b.className = "x-banner urgent";
+    b.dataset.urgentId=m.id;
     b.innerHTML = "<b>" + ic("flame") + " Срочно · " + E(m.room) + "</b><p>" + E(m.user) + ": " + E(m.text) + '</p><div class="acts"><button class="x-btn primary" data-a="ack" style="padding:8px 14px">Прочитал</button><button class="x-btn ghost" data-a="open" style="padding:8px 14px">Открыть</button></div>';
     b.querySelector('[data-a="ack"]').onclick = function () { C.call("/team/messages/" + m.id + "/ack", { body: {} }).then(function () { b.remove(); C.refresh(); }).catch(function () {}); };
     b.querySelector('[data-a="open"]').onclick = function () { b.remove(); location.hash = "#/team?room=" + encodeURIComponent(m.room_id); };
@@ -247,11 +249,11 @@
         }).join("") || '<div class="x-empty" style="padding:26px">Пока уведомлений нет</div>');
         var ra = $("xReadAll"); if (ra) ra.onclick = function () { C.call("/notifications/read", { body: {} }).then(function () { C.refresh(); C.toggleNotifs(); }); };
         p.querySelectorAll(".x-nt").forEach(function (n) { n.onclick = function () { p.classList.remove("on"); var u = n.dataset.u || ""; var i = u.indexOf("#"); if (i >= 0) location.hash = u.slice(i); }; });
-        C.call("/notifications/read", { body: {} }).then(function () { setTimeout(C.refresh, 500); }).catch(function () {});
+
       }).catch(function (e) { p.innerHTML = '<div class="x-empty" style="padding:20px">' + E(e) + "</div>"; });
     }, function () {});
   };
-  document.addEventListener("click", function (e) { var p = $("xPop"); if (p && p.classList.contains("on") && !e.target.closest("#xPop") && !e.target.closest("[data-notif]")) p.classList.remove("on"); });
+  document.addEventListener("click", function (e) { var p = $("xPop"); if (p && !p.classList.contains("bl-panel") && p.classList.contains("on") && !e.target.closest("#xPop") && !e.target.closest("[data-notif]")) p.classList.remove("on"); });
 
   /* ---------- push на это устройство ---------- */
   function b64ToU8(s) { var p = "=".repeat((4 - s.length % 4) % 4), b = atob((s + p).replace(/-/g, "+").replace(/_/g, "/")), a = new Uint8Array(b.length); for (var i = 0; i < b.length; i++) a[i] = b.charCodeAt(i); return a; }

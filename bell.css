@@ -1,0 +1,88 @@
+/* Стили колокольчика изолированы от кнопок навигации и от общего оформления таблиц. */
+body #xPop.bl-panel{
+  width:min(440px,calc(100vw - 275px));max-height:calc(100dvh - 32px);overflow:hidden;
+  color:var(--ink);font:500 14px/1.45 Onest,"Segoe UI",sans-serif;
+  background:var(--card);border-radius:18px;box-shadow:0 12px 50px #08244433,0 2px 6px #08244416;
+  z-index:490;isolation:isolate
+}
+#xPop.bl-panel.on{display:flex;flex-direction:column;animation:none}
+#xPop.bl-panel [hidden]{display:none!important}
+#xPop.bl-panel :is(button,a){
+  display:inline-flex;align-items:center;justify-content:center;gap:6px;min-width:0;
+  background:none;color:inherit;border:0;border-radius:8px;cursor:pointer;box-shadow:none;
+  text-decoration:none;font:inherit;line-height:1.35;padding:0;letter-spacing:normal
+}
+#xPop.bl-panel svg{flex:none}
+#xPop.bl-panel :is(button,a):focus-visible{outline:2px solid var(--blue);outline-offset:1px}
+#xPop.bl-panel :is(button,a):hover{background:var(--surface-2);color:var(--blue)}
+#xPop.bl-panel header{position:static;display:flex;align-items:center;gap:4px;padding:17px 16px 9px 21px;background:none;border:0;box-shadow:none}
+#xPop.bl-panel header div{flex:1}
+#xPop.bl-panel header strong{font-size:20px;letter-spacing:-.4px}
+#xPop.bl-panel small{display:block;color:var(--muted);font-size:12px;line-height:1.45}
+#xPop.bl-panel button.bl-tool{width:34px;height:34px;flex:none;color:var(--muted)}
+#xPop.bl-panel button.bl-tool:hover{background:var(--blue-l);color:var(--blue)}
+#xPop .bl-tool svg{width:18px;height:18px}
+#xPop .bl-tabs{display:flex;justify-content:space-between;border-bottom:1px solid var(--line);padding:0 20px;gap:5px}
+#xPop .bl-tabs button{padding:10px 0 11px;color:var(--muted);font-size:13px;font-weight:600;position:relative}
+#xPop .bl-tabs button[aria-pressed=true]{color:var(--blue)}
+#xPop .bl-tabs button[aria-pressed=true]:after{content:"";position:absolute;inset:auto 0 -1px;height:3px;background:var(--blue);border-radius:4px}
+#xPop.bl-panel em{display:inline-block;font:700 12px/20px Onest,"Segoe UI",sans-serif;text-align:center;padding:0 6px;min-width:20px;border-radius:7px;background:var(--blue-l);color:var(--blue)}
+#xPop .bl-scroll{min-height:0;overflow:auto;overscroll-behavior:contain}
+#xPop .bl-card{display:flex;padding:17px 16px 14px 19px;gap:12px;--tone:var(--blue);--pale:var(--blue-l);background:none;border-radius:0}
+#xPop .bl-card+.bl-card,#xPop .bl-event+.bl-event{border-top:1px solid var(--line)}
+#xPop .bl-late,#xPop .bl-urgent{--tone:var(--bad);--pale:var(--bad-l)}
+#xPop .bl-return,#xPop .bl-review{--tone:var(--warn);--pale:var(--warn-l)}
+#xPop .bl-pay,#xPop .bl-lead{--tone:var(--ok);--pale:var(--ok-l)}
+#xPop .bl-symbol{display:grid;place-items:center;flex:none;width:36px;height:36px;background:var(--pale);color:var(--tone);border-radius:11px}
+#xPop .bl-info{flex:1;min-width:0;overflow-wrap:anywhere}
+#xPop .bl-top{display:flex;align-items:flex-start;justify-content:space-between;gap:6px}
+#xPop .bl-top strong{font-weight:680;line-height:1.5;font-size:15px}
+#xPop .bl-top em{background:var(--pale);color:var(--tone);margin-left:7px;vertical-align:1px}
+#xPop .bl-top button.bl-tool{margin:-6px -4px 0 0}
+#xPop.bl-panel .bl-desc{display:block;color:var(--muted);font-size:13px;line-height:1.5;margin:1px 0 4px;white-space:pre-line}
+#xPop .bl-info blockquote{margin:7px 0;padding:7px 11px;border-left:3px solid var(--line);background:var(--surface-2);font-size:13px}
+#xPop .bl-actions{display:flex;align-items:center;gap:5px 10px;flex-wrap:wrap;margin-top:6px}
+#xPop.bl-panel .bl-link{font-size:13px;color:var(--blue);font-weight:650;min-height:28px}
+#xPop .bl-link svg,#xPop .bl-parts svg{width:16px;height:16px}
+#xPop.bl-panel .bl-primary,#xPop.bl-panel .bl-secondary{background:#1c5eaa;color:white;padding:8px 11px;font-size:13px;font-weight:600}
+#xPop.bl-panel .bl-secondary{background:var(--blue-l);color:var(--blue)}
+#xPop.bl-panel :is(.bl-primary,.bl-secondary):hover{filter:brightness(.93)}
+#xPop .bl-delay,#xPop .bl-parts,#xPop .bl-info form{margin-top:10px;font-size:13px}
+#xPop .bl-delay .bl-actions{gap:5px}
+#xPop .bl-delay button.bl-secondary{font-size:12px;padding:8px}
+#xPop .bl-info textarea{box-sizing:border-box;width:100%;border:1px solid var(--line);background:var(--surface-2);color:var(--ink);border-radius:8px;min-height:65px;padding:9px;font:inherit;resize:vertical}
+#xPop .bl-parts a{display:flex;justify-content:space-between;text-align:left;padding:9px;border-top:1px solid var(--line);border-radius:0}
+#xPop .bl-parts small{margin-top:3px}
+#xPop .bl-parts svg{color:var(--blue)}
+#xPop .bl-digest{background:var(--surface-2);padding:15px 19px;border-top:1px solid var(--line)}
+#xPop .bl-digest>div{display:flex;align-items:center;gap:7px;font-size:14px;font-weight:650;flex-wrap:wrap}
+#xPop .bl-digest svg{color:var(--warn);width:18px}
+#xPop .bl-digest div small{margin-left:auto;font-weight:500}
+#xPop .bl-digest section{display:grid;grid-template-columns:repeat(4,1fr);margin:13px 0;gap:2px}
+#xPop .bl-digest section span{color:var(--muted);font-size:11.5px;text-align:center}
+#xPop .bl-digest section span+span{border-left:1px solid var(--line)}
+#xPop .bl-digest b{display:block;color:var(--ink);font-size:20px}
+#xPop .bl-event{display:grid;gap:4px;padding:14px 21px;overflow-wrap:anywhere}
+#xPop .bl-event a{display:grid;justify-content:stretch;gap:4px}
+#xPop .bl-event span{font-size:13px;font-weight:400;white-space:pre-line}
+#xPop .bl-error{color:var(--bad);background:var(--bad-l);font-size:13px;padding:12px 18px}
+#xPop .bl-empty{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:9px;padding:35px 14px;color:var(--muted)}
+#xPop .bl-empty svg{color:var(--ok)}
+@media(max-width:900px){
+  body #xPop.bl-panel{left:8px;right:8px;top:auto;bottom:max(9px,env(safe-area-inset-bottom));width:auto;max-height:calc(100dvh - 22px);max-width:480px;margin:auto}
+  #xPop .bl-card{padding:15px 13px;gap:9px}
+  #xPop .bl-top strong{font-size:14px}
+  #xPop .bl-tabs{padding:0 14px}
+  #xPop .bl-tabs button{font-size:12px;min-height:44px}
+  #xPop.bl-panel .bl-actions :is(a,button){min-height:37px}
+  #xPop .bl-delay button.bl-secondary{padding:7px}
+  #xPop .bl-digest{padding:13px}
+  #xPop .bl-digest section span{font-size:11px}
+}
+@media(max-width:365px){
+  #xPop .bl-digest section{grid-template-columns:repeat(2,1fr)}
+  #xPop .bl-digest section span:nth-child(3){border:0}
+  #xPop .bl-symbol{width:29px;height:29px}
+  #xPop .bl-tabs{padding:0 9px}
+  #xPop .bl-tabs button{font-size:11px}
+}
