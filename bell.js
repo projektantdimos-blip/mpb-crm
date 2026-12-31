@@ -39,6 +39,12 @@
       '<section>'+[["Просрочено",d.late],["На проверке",d.review],["Оплаты",d.paid],["Заявки",d.leads]].map(([k,v])=>'<span><b>'+v+'</b>'+k+'</span>').join("")+
       '</section><small>Оплаты и заявки за сутки до 09:00</small></aside>';
   }
+  function finishButton(a){
+    if(!a)return "";
+    const label=a.mode==="close"?"Закрыть":a.mode==="check"?"Контроль выполнен":"Выполнено";
+    return button("complete",icon("review")+label,"bl-finish");
+  }
+  let expanded=new Set(),notice="",noticeTimer;
   function card(x,i){
     const later=x.until>0, group=!!x.parts?.length;
     const label={pay:"Разобрать оплаты",lead:"Открыть заявку",urgent:"Открыть чат",mention:"Открыть чат",quote:"Открыть КП",review:"Подробнее",late:"Открыть задачу"}[x.kind]||"Открыть задачу";
@@ -46,13 +52,14 @@
     const detail=go(x.url,esc(x.body),"bl-desc");
     const glyph={urgent:"late",reminder:"time"}[x.kind]||x.kind;
     const tools=later?button("now","Вернуть сейчас","bl-link"):tool("delay","Напомнить позже","time");
-    const items=group?'<div class="bl-parts" hidden>'+x.parts.map(p=>go(p.url,'<span>'+esc(p.title)+'<small>'+esc(p.detail)+'</small></span>'+icon("arrow"))).join("")+'</div>':"";
+    const opened=expanded.has(x.key);
+    const items=group?'<div class="bl-parts"'+(opened?"":" hidden")+'>'+x.parts.map((p,j)=>'<div class="bl-line" data-part="'+j+'">'+go(p.url,'<span>'+esc(p.title)+'<small>'+esc(p.detail)+'</small></span>'+icon("arrow"))+finishButton(p.finish)+'</div>').join("")+'</div>':"";
     const controls=x.oid&&!later?button("accept","Подтвердить","bl-primary")+button("return","Вернуть","bl-secondary")+go(x.url,"Подробнее","bl-link"):
-      (x.mid&&!later?button("ack","Прочитал","bl-primary"):"")+(x.failed&&!later?button("registered","Внесено вручную","bl-secondary"):"")+(group?button("expand","Показать список "+icon("down"),"bl-link"):go(x.url,label+" "+icon("arrow"),"bl-link"));
+      (x.mid&&!later?button("ack","Прочитал","bl-primary"):"")+(x.failed&&!later?button("registered","Внесено вручную","bl-secondary"):"")+(group?button("expand",opened?"Свернуть список":"Показать список "+icon("down"),"bl-link"):go(x.url,label+" "+icon("arrow"),"bl-link"));
     return '<article class="bl-card bl-'+x.kind+'" data-index="'+i+'"><span class="bl-symbol">'+icon(glyph)+'</span>'+
       '<div class="bl-info"><div class="bl-top"><strong>'+title+'</strong>'+tools+'</div>'+
       (group?'<div class="bl-desc">'+esc(x.body)+'</div>':detail)+(x.note?'<blockquote>'+esc(x.note)+'</blockquote>':"")+
-      (later?'<small>До '+date(x.until)+' МСК</small>':"")+'<div class="bl-actions">'+controls+'</div>'+items+
+      (later?'<small>До '+date(x.until)+' МСК</small>':"")+'<div class="bl-actions">'+finishButton(x.finish)+controls+'</div>'+items+
       '<div class="bl-delay" hidden><b>Напомнить позже · МСК</b><div class="bl-actions">'+button("hour","Через час","bl-secondary")+
       (data.evening?button("evening","В 18:00","bl-secondary"):"")+button("tomorrow","Завтра в 9:00","bl-secondary")+'</div></div>'+
       (x.oid?'<form hidden><textarea maxlength="500" required placeholder="Что нужно доработать?" aria-label="Что нужно доработать?"></textarea><div class="bl-actions"><button class="bl-primary">Вернуть на доработку</button>'+button("cancel","Отмена","bl-secondary")+'</div></form>':"")+'</div></article>';
@@ -67,10 +74,14 @@
     root.innerHTML='<header><div><strong>Уведомления</strong><small>'+esc(C.me.name)+'</small></div>'+
       tool("refresh","Обновить","refresh")+tool("close","Закрыть","close")+'</header><div class="bl-tabs">'+
       tabs.map(([k,t,n])=>'<button data-b="'+k+'" aria-pressed="'+(k===tab)+'">'+t+(n?'<em>'+n+'</em>':"")+'</button>').join("")+
-      '</div><div class="bl-error" role="alert" hidden></div><div class="bl-scroll">'+
+      '</div><div class="bl-error" role="alert" hidden></div><div class="bl-success" role="status" hidden></div><div class="bl-scroll">'+
       (tab==="active"?(list(false)||empty("Всё разобрано"))+digest(data.digest):
         tab==="later"?list(true)||empty("Отложенных напоминаний нет"):history()||empty("История пока пуста"))+'</div>';
     root.querySelector(".bl-scroll").scrollTop=pos;
+    if(notice){
+      const el=root.querySelector(".bl-success");el.textContent=notice;el.hidden=false;
+      clearTimeout(noticeTimer);noticeTimer=setTimeout(()=>{el.hidden=true;notice="";},2900);
+    }
   }
   function error(err){
     const el=root.querySelector(".bl-error");
@@ -94,7 +105,11 @@
     pending=true;root.setAttribute("aria-busy","true");
     const order=["accept","return"].includes(act);
     try{
-      if(order)await C.call("/orders/"+x.oid+"/"+act,{body:{note:note||"",expected_done:x.done}});
+      if(act==="complete"){
+        const res=await C.call("/notifications/bell/complete",{body:{key:x.key,rev:x.rev}});
+        notice=res.message;
+        window.MPBX?.refreshMine?.();
+      }else if(order)await C.call("/orders/"+x.oid+"/"+act,{body:{note:note||"",expected_done:x.done}});
       else if(act==="ack")await C.call("/team/messages/"+x.mid+"/ack",{body:{}});
       else if(act==="registered")await C.call("/notifications/bell/registered/"+x.failed,{body:{}});
       else await C.call("/notifications/bell/delay",{body:{key:x.key,rev:x.rev,when:act}});
@@ -123,9 +138,16 @@
       tab=act;paint();root.querySelector(".bl-scroll").scrollTop=0;return;
     }
     const row=b.closest("article"),x=data.items[row.dataset.index];
+    if(act==="complete"){
+      const part=b.closest("[data-part]");
+      const task=part?x.parts[Number(part.dataset.part)]:x;
+      if(!task.finish)return;
+      if(task.finish.mode==="close"&&!confirm("Закрыть поручение как автор? Оно исчезнет у исполнителя. В истории будет указано, что его закрыли вы."))return;
+      return change(task.finish,act);
+    }
     if(act==="expand"){
       const parts=row.querySelector(".bl-parts");
-      parts.hidden=!parts.hidden;b.innerHTML=parts.hidden?"Показать список "+icon("down"):"Свернуть список";
+      parts.hidden=!parts.hidden; if(parts.hidden)expanded.delete(x.key);else expanded.add(x.key);b.innerHTML=parts.hidden?"Показать список "+icon("down"):"Свернуть список";
     }else if(act==="delay"){
       const box=row.querySelector(".bl-delay");box.hidden=!box.hidden;
       if(!box.hidden)box.scrollIntoView({block:"nearest"});
@@ -149,7 +171,7 @@
       });
       document.body.appendChild(root);
     }
-    tab="active";root.classList.add("on");
+    tab="active";expanded.clear();notice="";root.classList.add("on");
     root.innerHTML='<div class="bl-empty">Загружаю уведомления…</div>';
     document.querySelector("[data-notif]")?.setAttribute("aria-expanded","true");
     await load();
@@ -164,11 +186,8 @@
   function focusTask(url){
     const params=new URLSearchParams(url.split("?")[1]||"");
     const mine=/^([or]):([0-9]+)$/.exec(params.get("focus")||"");
-    const order=params.get("order"),control=params.get("control");
     let selector="";
     if(mine)selector="#myBody .x-todo[data-"+(mine[1]==="o"?"order":"id")+'="'+mine[2]+'"]';
-    else if(/^[0-9]+$/.test(order))selector='#aiBody [data-oa][data-id="'+order+'"]';
-    else if(/^[0-9]+$/.test(control))selector='#aiBody [data-ckey^="order:'+control+':"]';
     if(!selector)return;
     const start=Date.now();
     const timer=setInterval(()=>{
@@ -176,9 +195,40 @@
       const field=document.querySelector(selector);
       if(!field||!field.getClientRects().length)return;
       clearInterval(timer);
-      const item=field.closest(".x-todo,.ai-dt,.ai-ctl")||field;
+      const item=field.closest(".x-todo")||field;
       item.scrollIntoView({block:"center"});
       item.animate([{outline:"3px solid #4893eb"},{outline:"3px solid transparent"}],{duration:2800});
     },150);
   }
+// Просмотр поручения из колокольчика и сохранённых ссылок.
+  let activeDetail=null;
+  async function showAssigned(){
+    const match=/^#\/my\?assigned=([1-9]\d{0,14})$/.exec(location.hash);
+    if(activeDetail){activeDetail.close();activeDetail=null;}
+    if(!match||!C.me)return;
+    const url=location.hash, user=C.me.id;
+    const d=document.createElement("dialog");
+    d.className="bl-detail";d.setAttribute("aria-label","Поручение");
+    d.innerHTML='<header><b>Поручение</b><button type="button" aria-label="Закрыть">'+icon("close")+'</button></header><section>Загрузка…</section>';
+    d.querySelector("button").onclick=()=>d.close();
+    d.onclose=()=>{
+      if(activeDetail===d){
+        activeDetail=null;
+        if(location.hash===url)history.replaceState(null,"","#/my");
+      }
+      d.remove();
+    };
+    document.body.appendChild(d);activeDetail=d;d.showModal();
+    try{
+      const o=await C.call("/notifications/bell/order/"+match[1]);
+      if(activeDetail!==d||C.me?.id!==user)return;
+      const status={sent:"Назначено",read:"Прочитано",work:"В работе",done:"На проверке",accepted:"Закрыто",cancelled:"Отменено"};
+      const fields=[["Автор",o.from_name],["Исполнитель",o.to_name],["Срок",o.due?[o.due.split("-").reverse().join("."),o.tm].join(" "):"Без срока"],["Статус",status[o.status]||o.status]];
+      d.querySelector("section").innerHTML='<strong>'+esc(o.what)+'</strong><dl>'+fields.map(([k,v])=>'<dt>'+k+'</dt><dd>'+esc(v)+'</dd>').join("")+'</dl>'+[o.details,o.note].filter(Boolean).map(t=>'<p>'+esc(t)+'</p>').join("");
+    }catch(err){d.querySelector("section").textContent=String(err);}
+  }
+  window.addEventListener("hashchange",showAssigned);
+  C.on("login",showAssigned);
+  C.on("logout",()=>activeDetail?.close());
+
 })();

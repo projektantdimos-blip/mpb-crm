@@ -25,7 +25,7 @@
       '<label>Время, мск<input type="time" id="sbTime"></label></div>'+
       (projectName?'<label class="sb-link"><input type="checkbox" id="sbAttach" checked><span></span></label>':'')+
       '<div class="sb-alt">'+(!C.isEngineer()?'<button type="button" data-project>Задача по объекту</button>':'')+
-      '<button type="button" data-ai>Поручить через ИИ</button></div></div>'+
+      '</div></div>'+
       '<div class="sb-error" role="alert"></div><div class="sb-modal-foot"><button type="submit" class="sb-primary">Поставить задачу</button></div></form>',
       "sb-task");
     const q=s=>d.querySelector(s), form=q("form"), text=q("#sbWhat"), person=q("#sbPerson"), people=q(".sb-people"),
@@ -85,7 +85,6 @@
     };
     date.onchange=()=>{choice=date.value===day(0)?"0":date.value===day(1)?"1":"custom";showDate();};
     showDate();
-    q("[data-ai]").onclick=()=>{d.close();window.MPBAI.open(text.value);};
     if(q("[data-project]")) q("[data-project]").onclick=()=>{
       if(text.value.trim()&&!confirm("Открыть полную карточку задачи по объекту? Текст поручения не сохранится."))return;
       d.close();location.hash="#/new";
@@ -115,7 +114,6 @@
       d.close();
       window.MPBT.util.toast(target.id===me?"Задача поставлена себе":"Поручение создано · "+target.name);
       C.fast?.();
-      if(sectionForHash(location.hash)==="ai")window.MPBAI.render();
       if(target.id===me)window.MPBX.refreshMine(true);
     };
     // В браузере телефона клавиатура может уменьшить только видимую часть страницы.

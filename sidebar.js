@@ -48,7 +48,6 @@
   function refreshCounts() {
     window.__chatBadge?.();
     window.MPBX?.badge?.();
-    window.MPBAI?.badge?.();
     C?.afterNav();
   }
   function render(cur) {

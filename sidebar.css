@@ -22,7 +22,7 @@
   .sb-side #topnav .sb-brand button[data-hide-menu]{display:none}
   body #xPop.x-pop {left:254px;top:15px;bottom:auto}
 }
-#apiGear#apiGear,#aiFab.ai-fab {display:none!important}
+#apiGear#apiGear {display:none!important}
 .sb-side button,.sb-modal button,.sb-side summary{display:flex;align-items:center;gap:10px;border:0;background:transparent;
   margin:0;padding:0 10px;box-shadow:none;border-radius:10px;text-align:left;color:inherit;font:inherit;cursor:pointer;min-width:0}
 .sb-side #topnav{overflow:hidden;gap:0;min-height:0;display:flex;flex-direction:column}
