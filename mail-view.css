@@ -1,22 +1,5 @@
 /* Только раздел переписки. */
-#mvNav{display:none}
 .mv-icon{width:18px;height:18px;display:inline-block;flex:none;vertical-align:middle}
-@media(min-width:901px){
-  body:has(#chat-app.mv-app[style*="block"]) .app{grid-template-columns:74px minmax(0,1fr)}
-  body.mv-wide:has(#chat-app.mv-app[style*="block"]) .app{grid-template-columns:220px minmax(0,1fr)}
-  body:has(#chat-app.mv-app[style*="block"]) .side{padding:10px 9px;gap:6px;max-height:100dvh;overflow:hidden}
-  body:has(#chat-app.mv-app[style*="block"]) .sbrand{display:flex;align-items:center;justify-content:center;gap:10px;padding:2px;margin:0}
-  body:has(#chat-app.mv-app[style*="block"]) .sbrand img{width:46px;height:46px;object-fit:contain;filter:none;margin:0}
-  body:has(#chat-app.mv-app[style*="block"]) .sbrand small{display:none}
-  body:has(#chat-app.mv-app[style*="block"]) #mvNav{display:flex;align-items:center;justify-content:center;gap:12px;width:100%;height:34px;background:transparent;color:#c5d6ec;border:0;border-radius:10px;cursor:pointer;font:500 13px inherit}
-  body:has(#chat-app.mv-app[style*="block"]) #mvNav:hover{background:#ffffff17}
-  body:not(.mv-wide):has(#chat-app.mv-app[style*="block"]) .side :is(.sbrand b,#mvNav span,#topnav>div:not(.sub),#topnav button span:not([class*="badge"]),.side-foot .me){display:none}
-  body:not(.mv-wide):has(#chat-app.mv-app[style*="block"]) #topnav button{position:relative;min-height:39px;justify-content:center;padding:8px;gap:0;border-radius:10px}
-  body:not(.mv-wide):has(#chat-app.mv-app[style*="block"]) #topnav button.active::before{left:0}
-  body:not(.mv-wide):has(#chat-app.mv-app[style*="block"]) #topnav .sub{display:none}
-  body:not(.mv-wide):has(#chat-app.mv-app[style*="block"]) #topnav [class*="badge"]{position:absolute;top:2px;right:2px;font:700 10px/15px "Segoe UI";min-width:15px;padding:0 3px;text-align:center;border-radius:10px}
-  body:not(.mv-wide):has(#chat-app.mv-app[style*="block"]) .side-foot{flex-direction:column;background:none;padding:0}
-}
 #chat-app.mv-app{
   --mv-canvas:#f4f7fb;--mv-accent:#155fab;--mv-active:#e8f1ff;--mv-tint:#eaf3ff;
   --mv-unread:var(--dialog-unread);--mv-new:var(--dialog-new);--mv-faint:#596e87;--mv-stroke:#cbdcf1;
@@ -161,9 +144,6 @@
   #chat-app #chatInfoPane{background:var(--card)}
 }
 
-body:has(#chat-app.mv-app[style*="block"]) .sbrand::before{display:none}
-body:has(#chat-app.mv-app[style*="block"]) .sbrand img{border-radius:50%;background:#edf4ff;padding:3px;box-sizing:border-box}
-body:has(#chat-app.mv-app[style*="block"]) #mvNav{font:500 13px "Segoe UI",sans-serif}
 #chat-app .mv-date{display:flex;align-items:center;justify-content:center;gap:12px;flex:none;align-self:stretch;font-weight:600;font-size:12px;color:var(--mv-faint);margin:2px 0}
 #chat-app .mv-date::before,#chat-app .mv-date::after{content:"";flex:1;height:1px;background:var(--line)}
 #chat-app #chatWrap #chatHead .hava,#chat-app #chatThreads .ct .ava{font-size:13px;font-weight:650;letter-spacing:.25px}
@@ -174,7 +154,7 @@ body:has(#chat-app.mv-app[style*="block"]) #mvNav{font:500 13px "Segoe UI",sans-
 #chat-app #chatWrap #chatMsgs[data-view=chat] .letter .mv-meta strong{font-size:12px}
 #chat-app #chatWrap #chatMsgs[data-view=chat]{gap:9px}
 #chat-app #chatWrap #chatMsgs[data-view=chat] .letter .mv-actions{margin-top:3px}
-#chat-app #chatWrap #chatMsgs[data-view=chat] .letter .mv-ref:not([open]){float:left;max-width:100%;margin-right:15px}
+#chat-app #chatWrap #chatMsgs[data-view=chat] .letter .mv-ref:not([open]){float:left;max-width:calc(100% - 155px);margin-right:15px}
 #chat-app #chatWrap .letter .mv-actions{min-height:20px;justify-content:flex-end}
 #chat-app #chatWrap .letter.in .mv-actions{justify-content:space-between}
 #chat-app #chatWrap .letter.out .mv-actions .mdel{margin-left:0}
@@ -183,12 +163,6 @@ body:has(#chat-app.mv-app[style*="block"]) #mvNav{font:500 13px "Segoe UI",sans-
 #chat-app #chatWrap .mv-fold summary{min-height:18px}
 #chat-app #chatWrap .mv-old{max-height:42vh;overflow:auto}
 #chat-app #chatWrap .mv-data,#chat-app #chatWrap .mv-group{flex:none}
-@media(min-width:901px){
-  body:not(.mv-wide):has(#chat-app.mv-app[style*="block"]) .side-foot{margin-bottom:40px}
-  body:not(.mv-wide):has(#chat-app.mv-app[style*="block"]) #apiGear{left:19px;bottom:10px}
-  body.mv-wide:has(#chat-app.mv-app[style*="block"]) #apiGear{left:164px;bottom:19px}
-  body.mv-wide:has(#chat-app.mv-app[style*="block"]) .sbrand{flex-direction:row}
-}
 @media(max-width:900px){
   #chat-app.mv-app .mv-bar{padding-right:44px}
 }
@@ -197,7 +171,7 @@ body:has(#chat-app.mv-app[style*="block"]) #mvNav{font:500 13px "Segoe UI",sans-
   html body #chat-app#chat-app #chatWrap .mv-bar{padding-right:44px}
   html body #chat-app #chatWrap .mv-foot #supBtn{width:auto}
   #chat-app #chatWrap .mv-fold>summary{font-size:12px}
-  #chat-app #chatWrap #chatMsgs[data-view=chat] .letter .mv-ref:not([open]){float:none;margin-right:0}
+  #chat-app #chatWrap #chatMsgs[data-view=chat] .letter .mv-ref:not([open]){float:none;max-width:100%;margin-right:0}
 }
 
 /* Меню конкретного диалога доступно и без наведения. */
@@ -240,8 +214,14 @@ body:has(#chat-app.mv-app[style*="block"]) #mvNav{font:500 13px "Segoe UI",sans-
 #chat-app #chatAiDraft button{font:inherit;border:0;border-radius:9px;background:var(--mv-active);color:var(--mv-accent);cursor:pointer;font-weight:600;min-height:34px;padding:6px 10px}
 #chat-app #chatAiDraft .ai-cancel{padding:6px;background:none;color:var(--mv-faint)}
 @container(max-width:680px){
+  #chat-app #chatWrap #chatMsgs[data-view=chat] .letter .mv-ref:not([open]){float:none;max-width:100%;margin-right:0}
   #chat-app #chatComposer #aiGo .ai-full{display:none}
   #chat-app #chatWrap #chatComposer #aiGo{padding:0 9px}
+}
+@container(max-width:510px){
+  #chat-app #chatWrap #chatComposer{padding-inline:8px;gap:5px}
+  #chat-app #chatWrap #chatComposer #chatSend{padding-inline:10px;font-size:14px}
+  #chat-app #chatWrap #chatComposer #chatAttach{width:37px}
 }
 @media(max-width:760px){
   #chat-app #chatThreads .mv-dots{width:39px;height:36px;right:3px;bottom:3px}

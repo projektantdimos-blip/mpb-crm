@@ -1,10 +1,10 @@
-/* Представления писем и навигация раздела «Переписка». */
+/* Отображение писем в «Переписке». */
 (function(){
   "use strict";
   const paths={
     plus:'M5 12h14M12 5v14', pencil:'M14 5l5 5M4 20l5-1L21 7a2 2 0 0 0-5-5L4 14z',
     search:'M18 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0M16 16l5 5',
-    menu:'M4 6h16M4 12h16M4 18h16',down:'M6 9l6 6 6-6',
+    down:'M6 9l6 6 6-6',
     more:'M5 12h.2M12 12h.2M19 12h.2', reply:'M10 5l-7 6 7 6M4 11h9c6 0 8 4 8 8',
     back:'M20 12H4m7-7-7 7 7 7',close:'M6 6l12 12M6 18 18 6',
     mail:'M3 5h18v14H3z M3 6l9 7 9-7',chat:'M4 4h16v13H9l-5 4z',
@@ -17,8 +17,6 @@
     return '<svg class="mv-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="'+(id==='more'?4:1.75)+'" stroke-linecap="round" stroke-linejoin="round"><path d="'+paths[id]+'"/></svg>';
   }
   const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-  function pref(k,d){try{return localStorage.getItem("mpb:mail:"+k)||d;}catch{return d;}}
-  function store(k,v){try{localStorage.setItem("mpb:mail:"+k,v);}catch{}}
   const begin=/^(?:-{2,}\s*(?:original message|исходное сообщение|пересылаемое сообщение|forwarded message)|begin forwarded message:|on .+ wrote:|.{1,190}\b(?:wrote):$|.{1,190}\s(?:написал(?:а|\(а\))?|пишет):\s*$|от кого:|(?:from|от):\s*.+@|\d{1,2}[./]\d{1,2}[./]\d{2,4},?\s+\d{1,2}:\d{2}.*:\s*$)/i;
   const sign=/^(?:с уважением(?:[,\s.!]|$)|с наилучшими пожеланиями|best regards|kind regards|regards|отправлено (?:из|с) |sent (?:from|using) |--$)/i;
   // Строки с ответами между цитатами остаются на своих местах.
@@ -78,25 +76,6 @@
       const key=e.target.dataset.block;
       if(key && e.target.isConnected){if(e.target.open)opened.add(key);else opened.delete(key);}
     },true);
-    const nav=document.getElementById("topnav");
-    if(!nav||document.getElementById("mvNav"))return;
-    const toggle=document.createElement("button");
-    toggle.type="button";toggle.id="mvNav";toggle.innerHTML=icon("menu")+'<span>Свернуть меню</span>';
-    nav.before(toggle);
-    function layout(open){
-      document.body.classList.toggle("mv-wide",open);
-      toggle.setAttribute("aria-expanded",String(open));
-      toggle.title=open?"Свернуть меню":"Развернуть меню";toggle.setAttribute("aria-label",toggle.title);
-    }
-    function titles(){
-      nav.querySelectorAll("button[data-goto]").forEach(b=>{
-        const text=b.querySelector("span:not(.nav-badge):not(.chat-badge)")?.textContent?.trim();
-        if(text&&!b.title)b.title=text;
-      });
-    }
-    titles();new MutationObserver(titles).observe(nav,{childList:true});
-    layout(pref("nav","small")==="wide");
-    toggle.onclick=()=>{const open=!document.body.classList.contains("mv-wide");store("nav",open?"wide":"small");layout(open);};
   }
   window.MPBMailView={icon,bind,render,main,initials};
 })();
