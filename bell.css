@@ -104,3 +104,21 @@ body #xPop.bl-panel{
 .bl-detail dd{margin:0}
 .bl-detail p{white-space:pre-line;font-size:14px}
 @media(max-width:480px){#xPop .bl-line{flex-wrap:wrap;gap:4px}#xPop .bl-line a{flex:1 1 124px}#xPop.bl-panel .bl-finish{min-height:40px;padding:7px 10px}}
+#xPop.bl-panel button.pl-open {background:var(--blue-l);color:var(--blue);font-size:12px;font-weight:650;padding:8px 10px;white-space:nowrap}
+#xPop.bl-panel .pl-back svg {transform:rotate(180deg)}
+#xPop.bl-panel .pl-controls {display:flex;align-items:center;gap:8px 13px;flex-wrap:wrap;padding:6px 18px 12px;border-bottom:1px solid var(--line);font-size:12px}
+#xPop .pl-controls select {flex:1;min-width:120px;max-width:100%;border:1px solid var(--line);border-radius:8px;color:var(--ink);background:var(--card);padding:7px;font:inherit}
+#xPop .pl-controls label {display:flex;gap:6px;align-items:center;cursor:pointer}
+#xPop .pl-controls input {margin:0;width:16px;height:16px;accent-color:var(--blue)}
+#xPop .pl-note {color:var(--muted);background:var(--surface-2);margin:0;font-size:12px;padding:12px 18px}
+#xPop .pl-row {padding:13px 18px;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+#xPop .pl-row>div:first-child {display:flex;align-items:baseline;gap:6px;flex-wrap:wrap;justify-content:space-between}
+#xPop .pl-device {font-size:12.5px;margin:5px 0 2px}
+#xPop .pl-row small {display:block;line-height:1.55;font-variant-numeric:tabular-nums}
+#xPop .pl-state {font:600 11px/1.5 "Segoe UI",sans-serif;border-radius:6px;padding:2px 6px}
+#xPop .pl-yes {background:#d9f9e9;color:#046041}
+#xPop .pl-ok {background:#e2efff;color:#124c93}
+#xPop .pl-err {background:#ffe5e2;color:#952019}
+#xPop .pl-wait {background:#fff0ce;color:#784400}
+#xPop.bl-panel button.pl-more {display:flex;margin:9px auto 16px;padding:8px 15px}
+@media(max-width:390px){#xPop.bl-panel header:has(.pl-open){padding:12px 9px 5px 12px;gap:1px}#xPop.bl-panel header strong{font-size:16px}#xPop.bl-panel button.pl-open{font-size:11px;padding:8px 6px}}

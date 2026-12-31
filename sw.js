@@ -3,6 +3,16 @@
 self.addEventListener('install', function (e) { self.skipWaiting(); });
 self.addEventListener('activate', function (e) { e.waitUntil(self.clients.claim()); });
 
+// Подтверждение относится к одному push. Не передаём данные входа и содержимое уведомления.
+async function reportPush(ack, event) {
+  if (!ack || !/^[A-Za-z0-9_-]{32}$/.test(ack.token) ||
+      !/^https:\/\/[a-zA-Z0-9.-]+\/api\/crm\/notifications\/push-receipt$/.test(ack.url)) return;
+  try {
+    await fetch(ack.url, {method:'POST',credentials:'omit',referrerPolicy:'no-referrer',redirect:'error',
+      headers:{'Content-Type':'application/json'},body:JSON.stringify({token:ack.token,event:event})});
+  } catch (e) { /* подтверждение возможно только при доступной сети */ }
+}
+
 self.addEventListener('push', function (event) {
   var data = {};
   try { data = event.data ? event.data.json() : {}; } catch (e) {}
@@ -19,13 +29,14 @@ self.addEventListener('push', function (event) {
         renotify: true,
         silent: false,                  // звук — системный, как у обычных уведомлений телефона
         vibrate: [200, 100, 200],
-        data: { url: url }
-      });
+        data: { url: url, ack: data.ack }
+      }).then(function () { return reportPush(data.ack, 'shown'); });
     })
   );
 });
 
 self.addEventListener('notificationclick', function (event) {
+  event.waitUntil(reportPush(event.notification.data && event.notification.data.ack, 'clicked'));
   event.notification.close();
   var url = (event.notification.data && event.notification.data.url) || './index.html';
   event.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(function (list) {

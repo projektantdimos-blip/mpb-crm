@@ -64,6 +64,83 @@
       (data.evening?button("evening","В 18:00","bl-secondary"):"")+button("tomorrow","Завтра в 9:00","bl-secondary")+'</div></div>'+
       (x.oid?'<form hidden><textarea maxlength="500" required placeholder="Что нужно доработать?" aria-label="Что нужно доработать?"></textarea><div class="bl-actions"><button class="bl-primary">Вернуть на доработку</button>'+button("cancel","Отмена","bl-secondary")+'</div></form>':"")+'</div></article>';
   }
+// Сервер возвращает только метаданные доставки. Содержимого пушей и адресов устройств здесь нет.
+  const kinds={contact:"Напомнить о себе",digest:"Утренняя сводка",task:"Задача",reminder:"Напоминание",team:"Команда",
+    urgent:"Срочное",mention:"Упоминание",client:"Входящее сообщение",deadline:"Скоро срок",overdue:"Просрочка",
+    lead:"Заявка или КП",site:"Сайт",pay:"Оплата",toreq:"Заявка на ТО",mail:"Письмо",test:"Проверка"};
+  let filterUid=0;
+  function logEntry(x,names){
+    const status=x.clicked?"clicked":x.shown?"shown":x.status;
+    const label={queued:"В очереди",quiet:"До конца тишины",sending:"Отправляется",retry:"Повтор",
+      accepted:"Принято сервисом",failed:"Ошибка",removed:"Подписка снята",disabled:"Отменено",
+      no_device:"Нет подписки",expired:"Истёк срок",shown:"Показано",clicked:"Открыто"}[status]||"В обработке";
+    const line=[x.provider,x.device?"№ "+x.device.toUpperCase():"",x.code?"HTTP "+x.code:""].filter(Boolean).join(" · ");
+    const times=["Создано "+date(x.created)];
+    if(x.held)times.push("Отложено на тихие часы");
+    if(x.sent_at)times.push("Отправка "+date(x.sent_at));
+    if(x.shown)times.push("Показ "+date(x.shown));
+    if(x.clicked)times.push("Открытие "+date(x.clicked));
+    if(x.status==="retry"||x.status==="quiet")times.push("Ожидается "+date(x.run_at));
+    if(x.attempts>1)times.push("Попыток "+x.attempts);
+    const color=["clicked","shown"].includes(status)?"yes":status==="accepted"?"ok":
+      ["failed","expired","removed","no_device"].includes(status)?"err":"wait";
+    return '<article class="pl-row"><div><strong>'+esc(kinds[x.kind]||"Уведомление")+'</strong><span class="pl-state pl-'+color+'">'+label+'</span></div>'+
+      '<div class="pl-device">'+esc([names[x.uid]||"Общая подписка",line].filter(Boolean).join(" · "))+'</div>'+
+      '<small>'+esc(times.join(" · "))+'</small>'+(x.reason?'<small>'+esc(x.reason)+'</small>':"")+'</article>';
+  }
+  async function pushLog(before=0){
+    tab="push";
+    const id=++seq;
+    loading=true;
+    if(!before){
+      root.innerHTML='<header>'+button("back",icon("arrow"),"bl-tool pl-back")+
+        '<div><strong>Журнал push</strong><small>Время по Москве</small></div>'+tool("refresh","Обновить","refresh")+tool("close","Закрыть","close")+'</header>'+
+        '<div class="bl-error" role="alert" hidden></div><div class="pl-controls"></div><div class="bl-scroll"><div class="bl-empty">Загрузка…</div></div>';
+      root.querySelector(".pl-back").setAttribute("aria-label","Назад к уведомлениям");
+    }
+    const scroll=root.querySelector(".bl-scroll");
+    try{
+      const res=await C.call("/notifications/push-log?uid="+filterUid+"&before="+before);
+      if(!shown()||seq!==id||tab!=="push")return;
+      if(res.actor!==C.me?.id){close();return;}
+      const names=Object.fromEntries(res.people.map(p=>[p.id,p.name]));
+      if(!before){
+        const controls=root.querySelector(".pl-controls");
+        if(res.manager){
+          controls.innerHTML='<select aria-label="Сотрудник"><option value="0">Все сотрудники</option>'+
+            res.people.map(p=>'<option value="'+p.id+'">'+esc(p.name)+'</option>').join("")+'</select>'+
+            '<label><input type="checkbox" '+(C.prefs?.events?.digest?.push!==false?"checked":"")+'> Моя сводка в 09:00</label>';
+          const select=controls.querySelector("select"), cb=controls.querySelector("input");
+          select.value=String(filterUid);
+          select.onchange=()=>{filterUid=Number(select.value);pushLog();};
+          cb.onchange=async()=>{
+            const actor=C.me?.id;
+            cb.disabled=true;
+            try{
+              const prefs=await C.call("/me/prefs",{body:{events:{digest:{push:cb.checked}}}});
+              if(C.me?.id===actor)C.prefs=prefs;
+            }catch(err){cb.checked=!cb.checked;if(seq===id&&shown())error(err);}
+            finally{cb.disabled=false;}
+          };
+        }else controls.hidden=true;
+        scroll.innerHTML='<p class="pl-note">За '+res.days+' дней. «Принято сервисом» означает, что Apple или другой сервис принял push. «Показано» появляется после подтверждения устройства.</p>';
+      }
+      root.querySelector(".bl-error").hidden=true;
+      scroll.querySelector(".pl-more")?.remove();
+      scroll.insertAdjacentHTML("beforeend",res.items.map(x=>logEntry(x,names)).join("")||
+        (before?"":'<div class="bl-empty">Пока нет отправок</div>'));
+      if(res.more){
+        scroll.insertAdjacentHTML("beforeend",button("more","Показать ещё","pl-more bl-link"));
+        scroll.querySelector(".pl-more").dataset.before=res.items[res.items.length-1].id;
+      }
+    }catch(err){
+      if(shown()&&seq===id){
+        if(!before)scroll.replaceChildren();
+        error(err);
+      }
+    }finally{if(seq===id)loading=false;}
+  }
+
   function paint(){
     const pos=root.querySelector(".bl-scroll")?.scrollTop||0;
     const paused=data.items.filter(x=>x.until).length;
@@ -72,7 +149,7 @@
     const tabs=[["active","Требуют внимания",data.unread],["later","Позже",paused],["history","История",0]];
     const empty=t=>'<div class="bl-empty">'+icon("review")+'<span>'+t+'</span></div>';
     root.innerHTML='<header><div><strong>Уведомления</strong><small>'+esc(C.me.name)+'</small></div>'+
-      tool("refresh","Обновить","refresh")+tool("close","Закрыть","close")+'</header><div class="bl-tabs">'+
+      button("push","Журнал push","pl-open")+tool("refresh","Обновить","refresh")+tool("close","Закрыть","close")+'</header><div class="bl-tabs">'+
       tabs.map(([k,t,n])=>'<button data-b="'+k+'" aria-pressed="'+(k===tab)+'">'+t+(n?'<em>'+n+'</em>':"")+'</button>').join("")+
       '</div><div class="bl-error" role="alert" hidden></div><div class="bl-success" role="status" hidden></div><div class="bl-scroll">'+
       (tab==="active"?(list(false)||empty("Всё разобрано"))+digest(data.digest):
@@ -133,7 +210,10 @@
     const act=b.dataset.b;
     if(act==="close"){close();return;}
     if(pending)return;
-    if(act==="refresh"){load();C.refresh();return;}
+    if(act==="push"){filterUid=0;pushLog();return;}
+    if(act==="back"){++seq;loading=false;tab="active";paint();load();return;}
+    if(act==="more"){if(!loading)pushLog(Number(b.dataset.before));return;}
+    if(act==="refresh"){if(tab==="push")pushLog();else {load();C.refresh();} return;}
     if(["active","later","history"].includes(act)){
       tab=act;paint();root.querySelector(".bl-scroll").scrollTop=0;return;
     }
@@ -180,7 +260,7 @@
   document.addEventListener("keydown",e=>{if(shown()&&e.key==="Escape"){close();document.querySelector("[data-notif]")?.focus();}});
   C.on("logout",close);
   C.on("sync",s=>{
-    if(shown()&&data&&!pending&&!loading&&s.bell_v!==data.version&&!root.querySelector("form:not([hidden])"))load();
+    if(tab!=="push"&&shown()&&data&&!pending&&!loading&&s.bell_v!==data.version&&!root.querySelector("form:not([hidden])"))load();
   });
   // В рабочей версии переходы ведут в существующие списки, каждый со своим идентификатором.
   function focusTask(url){
@@ -227,6 +307,20 @@
       d.querySelector("section").innerHTML='<strong>'+esc(o.what)+'</strong><dl>'+fields.map(([k,v])=>'<dt>'+k+'</dt><dd>'+esc(v)+'</dd>').join("")+'</dl>'+[o.details,o.note].filter(Boolean).map(t=>'<p>'+esc(t)+'</p>').join("");
     }catch(err){d.querySelector("section").textContent=String(err);}
   }
+  async function openBellLink(){
+    if(!C.me||!/^#\/my\?(digest=\d{4}-\d\d-\d\d|pushlog=1)$/.test(location.hash))return;
+    const journal=location.hash.includes("pushlog");
+    history.replaceState(null,"","#/my");
+    if(shown())close();
+    await C.toggleNotifs();
+    if(!shown()||!data)return;
+    if(journal){filterUid=0;pushLog();return;}
+    const summary=root.querySelector(".bl-digest");
+    if(summary)root.querySelector(".bl-scroll").scrollTop=summary.offsetTop;
+  }
+  window.addEventListener("hashchange",openBellLink);
+  C.on("login",openBellLink);
+  if(C.me)openBellLink();
   window.addEventListener("hashchange",showAssigned);
   C.on("login",showAssigned);
   C.on("logout",()=>activeDetail?.close());
