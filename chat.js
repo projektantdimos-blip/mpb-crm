@@ -270,7 +270,7 @@
         '<section class="chat-thread"><div id="chatHead"></div><div id="chatAssign"></div><div id="chatMsgs"></div>' +
         '<div id="chatNote" class="chat-notebar" hidden><span>📝 Итог разговора — клиенту не уходит, видно в CRM.</span><label>Напомнить исполнителю <select id="chatNoteRem">' +
         '<option value="h2">через 2 часа</option><option value="d1" selected>завтра в 10:00</option><option value="d3">через 3 дня</option><option value="d7">через неделю</option><option value="0">не напоминать</option></select></label></div>' +
-        '<div id="chatReply" class="chat-replybar" hidden></div><div id="chatComposer"><div id="chatFileBar" class="chat-filebar" hidden></div><button type="button" id="chatAttach" class="chat-attach" title="Прикрепить файл (до 10 МБ)">' + IC.clip + '</button><input type="file" id="chatFile" hidden><textarea id="chatText" placeholder="Ответ… (Ctrl+Enter — отправить)"></textarea><button id="chatSend">Отправить</button></div></section>' +
+        '<div class="client-requests" id="chatRequests"></div><div id="chatReply" class="chat-replybar" hidden></div><div class="next-anchor"><div id="chatQuote" aria-live="polite"></div></div><div id="chatComposer"><div id="chatFileBar" class="chat-filebar" hidden></div><button type="button" id="chatAttach" class="chat-attach" title="Прикрепить файл (до 10 МБ)">' + IC.clip + '</button><input type="file" id="chatFile" hidden><textarea id="chatText" placeholder="Ответ… (Ctrl+Enter — отправить)"></textarea><button id="chatSend">Отправить</button></div></section>' +
         '<aside class="chat-info" id="chatInfoPane"></aside>' +
       '</div>';
     el.banner = document.getElementById("chatBanner");
@@ -292,6 +292,22 @@
     el.chips = document.getElementById("chatChips");
     el.q.oninput = function () { st.q = el.q.value.trim().toLowerCase(); renderThreads(); };
     el.send.onclick = sendMsg;
+    const pop=document.getElementById("chatQuote");
+    const thread=pop.closest(".chat-thread");
+    let lastHeight=0;
+    new ResizeObserver(()=>{
+      const available=Math.max(140,thread.clientHeight-document.getElementById("chatComposer").offsetHeight-el.head.offsetHeight-30);
+      thread.style.setProperty("--step-max",available+"px");
+      const h=pop.childElementCount?pop.offsetHeight:0;
+      if(h===lastHeight)return;
+      lastHeight=h;
+      el.msgs.style.setProperty("--step-gap",h+"px");
+      el.msgs.classList.toggle("has-next",h>0);
+      if(h)el.msgs.scrollTop=el.msgs.scrollHeight;
+    }).observe(pop);
+    thread.addEventListener("keydown",event=>{
+      if(event.key==="Escape"&&pop.firstElementChild){pop.firstElementChild.dismiss();event.stopPropagation();}
+    });
     el.fileBar = document.getElementById("chatFileBar");
     var fileIn = document.getElementById("chatFile");
     document.getElementById("chatAttach").onclick = function () { fileIn.click(); };
@@ -330,6 +346,8 @@
     showSync();
     refreshPushBtn();
     el.msgs.onclick = function (e) {
+      const step=e.target.closest?.("[data-reviewed-message]");
+      if(step){reviewMessage(Number(step.dataset.reviewedMessage));return;}
       var rp = e.target.closest ? e.target.closest("[data-rep]") : null;
       if (rp) { st.reply = { tid: st.sel, id: +rp.getAttribute("data-rep") }; paintReply(); el.text.focus(); return; }
       var tl = e.target.closest ? e.target.closest("[data-tail]") : null;
@@ -470,8 +488,28 @@
     return null;
   }
 
+  function reviewMessage(mid){
+    const t=curThread(),msg=st.msgs.find(m=>m.id===mid&&m.direction==="out");
+    if(!msg||!t||window.MPBC?.me?.name!=="Кристина"||!/^(mail|tg|max|avito):.+/.test(t.id))return;
+    const files=(msg.files||[]).map(f=>({name:f.name||""}));
+    // Повторная проверка не отправляет сообщение и не регистрирует отправку документа.
+    window.QuoteFollowup?.chat(t.id);
+    window.QuoteFollowup?.inspect({replay:mid,threadId:t.id,text:msg.text||"",files,phone:t.peer,name:t.title});
+  }
+  function enableReview(){
+    if(!el.msgs)return;
+    const allowed=window.MPBC?.me?.name==="Кристина" && /^(mail|tg|max|avito):.+/.test(st.sel||"");
+    el.msgs.classList.toggle("step-review",allowed);
+  }
+  document.addEventListener("DOMContentLoaded",()=>{
+    function syncSteps(){enableReview();checkRequest();}
+    window.MPBC?.ready?.then(syncSteps);
+    window.MPBC?.on("login",syncSteps);
+    window.MPBC?.on("logout",enableReview);
+  },{once:true});
   function renderThread(keepScroll) {
     var t = curThread();
+    window.QuoteFollowup?.chat(st.sel);
     el.wrap.classList.toggle("has-sel", !!t);
     var site = !!t && t.channel === "site";                // заявка с сайта: клиенту отсюда не пишем — сюда пишут итог разговора
     el.text.disabled = !t; el.send.disabled = !t || st.sending;      // поле на время отправки не блокируем: иначе закроется клавиатура
@@ -555,6 +593,7 @@
       if(file){window.invoiceTarget=null;file.classList.add("dd-highlight");setTimeout(()=>file.scrollIntoView({block:"center"}),180)}
     }
     loadChatImages();
+    enableReview();
     paintReply();
     if (!keepScroll || atBottom) { if (window.mpbStick) mpbStick(el.msgs); else el.msgs.scrollTop = el.msgs.scrollHeight; }
   }
@@ -680,9 +719,11 @@
         var textOnly=t.channel==="avito";
         if(!confirm("Отправить "+(textOnly?"текст КП":f.name)+" в диалог «"+(t.title||t.peer)+"» на сумму "+Math.round(k.total).toLocaleString("ru-RU")+" ₽?"))return;
         b.disabled=true;
-        var delivery=textOnly ? window.__chatSend(t.id,k.text) : b64(f.blob).then(function(data){ return window.__chatSendFile(t.id, k.text||"", f.name, data, f.blob.type||"application/pdf"); });
+        var delivery=textOnly ? window.__chatSend(t.id,k.text,true) : b64(f.blob).then(function(data){ return window.__chatSendFile(t.id, k.text||"", f.name, data, f.blob.type||"application/pdf",true); });
         delivery
-          .then(function(){
+          .then(function(response){
+            if(response?.file===false && !textOnly){b.disabled=false;notify("Передан только текст. Проверьте вложение.");return;}
+            if(st.sel===t.id && window.MPBC?.me?.name==="Кристина")el.wrap.classList.remove("show-info");
             b.textContent="Отправлено";notify(textOnly?"Текст КП отправлен в Авито":"Отправлено: "+f.name);
             return MPBK.registerKp({threadId:t.id,model: window.__kpc.modelFor(k.saved), name:k.saved.object,
               address:k.saved.address, total:k.total, num:k.saved.num, phone:t.peer || ""})
@@ -1104,8 +1145,12 @@
     if (!changed) return;
     st.msgs.sort(function (a, b) { return a.ts - b.ts || a.id - b.id; });
     renderThread(true);
+    checkRequest();
   }
 
+  function checkRequest(){
+    if(st.sel && inChat())window.ClientRequest?.refresh(document.getElementById("chatRequests"),st.sel,st.msgs);
+  }
   function loadMessages(keepScroll) {
     var id = st.sel; if (!id) return Promise.resolve();
     var limit = Math.min(300, Math.max(PAGE, st.msgs.length));
@@ -1114,6 +1159,7 @@
       var changed = list.length !== st.msgs.length || (list.length && list[list.length - 1].id !== st.msgs[st.msgs.length - 1].id);
       st.msgs = list; st.more = list.length >= limit;
       if (changed || !keepScroll) renderThread(keepScroll);
+      checkRequest();
     }, function (e) { setErr(String(e)); });
   }
   function loadOlder() {
@@ -1166,6 +1212,8 @@
     };
     g("ndGo").onclick = function () {
       var to = g("ndTo").value.trim(), text = g("ndText").value.trim();
+      const quoteContext={text,files:files.slice(),phone:to,name:g("ndName").value.trim(),
+        lead:prefill?.fromLead && prefill.to===to ? prefill.lead : null};
       if (!to) { g("ndErr").textContent = "Укажите, кому писать"; return; }
       if (!text && !files.length) { g("ndErr").textContent = "Напишите текст или приложите файл"; return; }
       g("ndGo").disabled = true; g("ndGo").textContent = "Отправка…"; g("ndErr").textContent = "";
@@ -1175,7 +1223,12 @@
           files: files.map(function (f, i) { return { filename: f.name, mime: f.type || "application/octet-stream", data: d[i] }; }) } });
       }).then(function (r) {
         MPBT.closeModal();
-        return loadThreads().then(function () { if (r && r.id) openThread(r.id); });
+        return loadThreads().then(function () {
+          if (r && r.id){
+            openThread(r.id);
+            window.QuoteFollowup?.inspect({...quoteContext,threadId:r.id,response:r});
+          }
+        });
       }).then(null, function (e) { g("ndErr").textContent = String(e); g("ndGo").disabled = false; g("ndGo").textContent = "Отправить"; });
     };
     if(prefill && prefill.fromLead){
@@ -1225,9 +1278,12 @@
       history.pushState({ dlg: 1 }, "", h);
     } catch (e) {}
   }
-  function closeThread() { st.sel = null; el.wrap.classList.remove("show-info"); renderThreads(); renderThread(); }
+  function closeThread() { window.ClientRequest?.reset(document.getElementById("chatRequests")); window.QuoteFollowup?.chat(""); st.sel = null; el.wrap.classList.remove("show-info"); renderThreads(); renderThread(); }
   function closeDlg() { if (phone() && history.state && history.state.dlg) history.back(); else closeThread(); }
   function openThread(id) {
+    window.ClientRequest?.reset(document.getElementById("chatRequests"));
+    window.QuoteFollowup?.chat(id);
+    if(st.sel!==id)st.transferLead=null;
     st.sel = id; st.msgs = []; st.more = false; st.n = null;
     if (st.files && st.files.length) { st.files = []; showFileBar(); }     // вложения не должны уйти другому клиенту
     el.text.value = draftGet(id); growText();              // у каждого диалога свой черновик
@@ -1258,7 +1314,10 @@
     setErr(msg); showFileBar();
   }
   function delBtn(m) {
-    return m.id ? ' <button type="button" class="mdel" data-mid="' + m.id + '" title="Убрать сообщение из CRM" aria-label="Удалить">' + IC.trash + "</button>" : "";
+    if(!m.id)return "";
+    const check=m.direction==="out"&&Number.isSafeInteger(m.id)
+      ? '<button type="button" class="step-again" data-reviewed-message="'+m.id+'" title="Проверить без повторной отправки">Следующий шаг</button>' : "";
+    return check+' <button type="button" class="mdel" data-mid="' + m.id + '" title="Убрать сообщение из CRM" aria-label="Удалить">' + IC.trash + "</button>";
   }
   function growText() {
     const field = el.text;
@@ -1319,6 +1378,7 @@
     var t = curThread(), text = el.text.value.trim(), fs = st.files.slice();
     if (!t || (!text && !fs.length) || st.sending) return;
     if (t.channel === "site") { if (text) sendNote(t, text); return; }
+    const sourceLead=st.transferLead?.threadId===t.id?st.transferLead.lead:null;
     st.sending = true; el.send.disabled = true; el.send.textContent = "Отправка…";
     var pend = { t0: Date.now() / 1000, text: text, files: fs.map(function (f) { return f.name; }).join(", "), state: "sending", err: "" }, rid = replyId(t);
     (st.pending[t.id] = st.pending[t.id] || []).push(pend);
@@ -1335,6 +1395,8 @@
       setErr("");
       if (st.reply && st.reply.tid === t.id) { st.reply = null; paintReply(); }
       if (r && r.file === false) setErr("В Max файл не передаётся — ушёл только текст. Отправьте файл по почте или в Telegram.");
+      if(sourceLead && st.transferLead?.threadId===t.id)st.transferLead=null;
+      window.QuoteFollowup?.inspect({threadId:t.id,files:fs,text,response:r,phone:t.peer,name:t.title,lead:sourceLead});
       var arr = st.pending[t.id] || []; arr.splice(arr.indexOf(pend), 1);
       return Promise.all([loadMessages(false), loadThreads()]);
     }).then(null, function (e) {
@@ -1354,7 +1416,7 @@
     var emails = String(lead.phoneEmail || "").match(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/ig) || [];
     host.innerHTML = '<div class="kp-mail-head"><h2>Переписка с заказчиком</h2><button class="ghost" type="button" data-open-chat>Перейти в переписку</button></div><form><label>Кому · электронная почта<input type="email" required autocomplete="off"></label>'
       + '<div><button class="ghost" type="button" data-load>Загрузить историю</button> <button class="ghost" type="button" data-older hidden>Показать предыдущие</button></div>'
-      + '<div class="mail-feed" aria-label="История переписки"></div><small data-history role="status"></small>'
+      + '<div class="mail-feed" aria-label="История переписки"></div><small data-history role="status"></small><div class="client-requests" data-requests></div>'
       + '<label>Сообщение<textarea rows="3" maxlength="4000" placeholder="Напишите заказчику…"></textarea></label>'
       + '<label>Приложить PDF или Word<input type="file" multiple accept=".pdf,.doc,.docx"></label>'
       + '<div class="actions"><button type="submit" class="primary">Отправить заказчику</button><span data-result role="status"></span></div></form>';
@@ -1366,7 +1428,7 @@
     var goChat=host.querySelector("[data-open-chat]");
     function enterChat(thread,email,phone,isPhone){
       var target=thread ? "#/chat?t="+encodeURIComponent(thread.id) : "#/chat?compose=lead";
-      leadChatTransfer={target:target,thread:thread,fromLead:true,channel:email||!isPhone?"mail":"tg",to:email||(isPhone?phone:""),
+      leadChatTransfer={target:target,thread:thread,fromLead:true,lead:lead,channel:email||!isPhone?"mail":"tg",to:email||(isPhone?phone:""),
         name:lead.contact||lead.customer,text:message.value,attachments:Array.from(files.files)};
       location.hash=target;
     }
@@ -1400,6 +1462,8 @@
       finally{goChat.disabled=false;}
     };
     function reset(){
+      window.ClientRequest?.reset(host.querySelector("[data-requests]"));
+      host.querySelector(".quote-step")?.dismiss();
       version++;first=0;older.hidden=true;feed.replaceChildren();historyNote.textContent="";
     }
     function bubble(m){
@@ -1427,6 +1491,7 @@
         var nodes=rows.map(bubble);
         if(before){feed.prepend(...nodes);feed.scrollTop=top+feed.scrollHeight-height;}
         else{feed.replaceChildren(...nodes);feed.scrollTop=feed.scrollHeight;}
+        if(!before)window.ClientRequest?.refresh(host.querySelector("[data-requests]"),thread,rows);
         if(rows.length)first=rows[0].id;
         older.hidden=rows.length<30;
         historyNote.textContent=feed.childElementCount?"":"Переписки по этому адресу пока нет.";
@@ -1451,15 +1516,18 @@
       busy=true;goChat.disabled=true;
       var controls=[...form.querySelectorAll("input,textarea,button")];
       controls.forEach(el=>el.disabled=true);result.textContent="Отправка…";
+      let sent;
       try{
         var attached=await Promise.all(selected.map(async f=>({filename:f.name,mime:f.type||"application/octet-stream",data:await readB64(f)})));
-        await api("/api/threads/new",{method:"POST",body:{channel:"mail",to:to,name:lead.contact||lead.customer,
+        sent=await api("/api/threads/new",{method:"POST",body:{channel:"mail",to:to,name:lead.contact||lead.customer,
           subject:"Коммерческое предложение"+(lead.object?" · "+lead.object:""),text:text,files:attached}});
       }catch(e){
         result.textContent="Ошибка отправки: "+e;
         controls.forEach(el=>el.disabled=false);goChat.disabled=false;busy=false;return;
       }
       files.value="";message.value="";result.textContent="Отправлено: "+to;
+      window.QuoteFollowup?.inspect({host,lead,phone:to,name:lead.customer,threadId:sent?.id||("mail:"+to),
+        text,files:selected,response:sent});
       try{await markContact();}catch(e){result.textContent+=". Дата контакта не сохранена: "+e;}
       controls.forEach(el=>el.disabled=false);goChat.disabled=false;busy=false;
       if(host.isConnected)await historyPage(false);
@@ -1468,13 +1536,19 @@
   };
 
   /* для «Конструктора КП»: отправить готовое предложение в диалог */
+  function afterDelivery(tid,text,filename,response,knownKp){
+    const t=st.threads.find(item=>item.id===tid);
+    window.QuoteFollowup?.inspect({threadId:tid,text,files:filename?[{name:filename}]:[],response,
+      explicit:knownKp===true,phone:t?.peer,name:t?.title});
+    try { loadThreads(); if (st.sel === tid) loadMessages(false); } catch (e) {}
+  }
   window.__chatThreads = function () { return st.threads.slice(); };
-  window.__chatSendFile = function (tid, text, filename, b64, mime) {
+  window.__chatSendFile = function (tid, text, filename, b64, mime, knownKp) {
     return api("/api/threads/" + encodeURIComponent(tid) + "/send-file", { method: "POST", body: { text: text, filename: filename, mime: mime || "application/pdf", data: b64 } })
-      .then(function (r) { try { loadThreads(); if (st.sel === tid) loadMessages(false); } catch (e) {} return r; });
+      .then(function (r) { afterDelivery(tid,text,filename,r,knownKp);return r; });
   };
-  window.__chatSend = function (tid, text) {
-    return api("/api/threads/" + encodeURIComponent(tid) + "/send", { method: "POST", body: { text: text } }).then(function () { try { loadThreads(); if (st.sel === tid) loadMessages(false); } catch (e) {} });
+  window.__chatSend = function (tid, text, knownKp) {
+    return api("/api/threads/" + encodeURIComponent(tid) + "/send", { method: "POST", body: { text: text } }).then(function (r) { afterDelivery(tid,text,"",r,knownKp);return r; });
   };
 
   /* ---------- показ / опрос ---------- */
@@ -1500,6 +1574,7 @@
       if (m && fid) window.invoiceTarget={tid:decodeURIComponent(m[1]),id:+fid[1]};
       if (m) { var tid = decodeURIComponent(m[1]); if (st.sel !== tid && st.threads.some(function (x) { return x.id === tid; })) openThread(tid); }
       if(transfer && m && st.sel===decodeURIComponent(m[1])){
+        st.transferLead={threadId:st.sel,lead:transfer.lead};
         if(transfer.text.trim()){
           el.text.value=[el.text.value,transfer.text].filter(Boolean).join("\n");
           draftSet(st.sel,el.text.value);growText();

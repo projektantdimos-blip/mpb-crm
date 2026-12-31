@@ -1,0 +1,86 @@
+/* Подсказка остаётся в том диалоге, из которого ушло КП. */
+#chatQuote:empty,.quote-step [hidden],.quote-step .qs-prior:empty,.quote-step small:empty {display:none!important}
+.quote-step [data-recommended],#dealDrawer .quote-step [data-recommended],#kpc-app .quote-step [data-recommended] {background:var(--blue);color:white}
+.quote-step .qs-why {line-height:1.45}
+.quote-step .qs-choice,.quote-step .qs-type {min-width:0}
+.quote-step {grid-template-columns:minmax(0,1fr)}
+#chatQuote:not(:empty) {padding:8px;max-height:49vh;overflow:auto;flex-shrink:0}
+#dealDrawer .kp-mail [type=submit],#dealDrawer .quote-step {scroll-margin-block:125px 24px}
+.quote-step {border:1px solid var(--line);border-left:4px solid var(--blue);border-radius:12px;display:grid;gap:9px;padding:13px 15px;background:var(--card);color:var(--ink);font-size:.91rem;line-height:1.4;margin-top:8px;min-width:0;width:100%;flex:1 0 100%;box-sizing:border-box;overflow-wrap:anywhere}
+#chatQuote .quote-step {margin:0}
+.quote-step header {display:flex;align-items:center;justify-content:space-between;gap:8px;background:transparent;color:var(--ink);box-shadow:none;padding:0;position:static;border:0}
+.quote-step header strong {color:var(--blue);font-size:1rem}
+.quote-step .qs-caption,.quote-step small {color:var(--muted);font-size:.84rem}
+.quote-step .qs-prior {background:var(--surface-2);border-radius:8px;padding:7px 10px;font-size:.84rem}
+.quote-step label {display:grid;gap:4px;color:var(--muted);font-size:.8rem;margin:0;min-width:0}
+.quote-step input,.quote-step select {padding:8px 10px;display:block;font:inherit;font-size:.91rem;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);width:100%;box-sizing:border-box;min-width:0}
+.quote-step .qs-date,.quote-step .qs-days {display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.quote-step .qs-date input {max-width:175px}
+.quote-step button,#dealDrawer .quote-step button,#kpc-app .quote-step button {width:auto;flex:0 1 auto;padding:8px 12px;border:1px solid var(--line);background:var(--blue-l);color:var(--blue);font:inherit;font-weight:600;font-size:.87rem;border-radius:8px;cursor:pointer;margin:0;min-height:34px}
+.quote-step button:hover,#dealDrawer .quote-step button:hover,#kpc-app .quote-step button:hover,.quote-step button[data-save] {background:var(--blue);color:white}
+.quote-step button:disabled {opacity:.55}
+@media(max-width:760px){
+  #dealDrawer:has(.kp-mail) {box-sizing:border-box;width:100%;max-width:100%}
+  #dealDrawer .kp-mail .mail-feed {max-height:25vh}
+  #dealDrawer .kp-mail {padding:14px}
+  #dealDrawer .kp-mail [type=file] {min-width:0;max-width:100%}
+  .quote-step {padding:10px;gap:7px}
+}
+.client-requests:empty,.client-requests [hidden],.request-box small:empty{display:none!important}
+.client-requests{min-width:0;max-height:42vh;overflow:auto;flex-shrink:0;padding:6px 9px}
+.request-box{display:grid;grid-template-columns:minmax(0,1fr);gap:7px;line-height:1.35;overflow-wrap:anywhere;padding:12px 14px;border:1px solid var(--line);border-left:4px solid var(--blue);background:var(--card);color:var(--ink);border-radius:11px;font-size:.93rem}
+.request-box header,.rq-buttons{display:flex;justify-content:space-between;flex-wrap:wrap;gap:7px;align-items:center}
+.request-box header strong{color:var(--blue)}.request-box header span,.request-box small,.request-box details{font-size:.82rem;color:var(--muted)}
+.request-box summary{cursor:pointer}.request-box p{white-space:pre-line;margin:5px 0}
+.rq-title{font-weight:600}.rq-buttons{justify-content:flex-start}.rq-edit{display:flex;flex-wrap:wrap;gap:8px}.rq-edit label{display:grid;font-size:13px;gap:3px}
+.rq-edit label:first-child{flex:1;min-width:160px}.rq-edit textarea,.rq-edit input{width:100%;min-width:0;box-sizing:border-box;font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px}
+.client-requests .rq-buttons button,#dealDrawer .rq-buttons button{font:inherit;font-weight:600;padding:7px 10px;min-height:34px;width:auto;cursor:pointer;margin:0;border-radius:8px;background:var(--blue-l);color:var(--blue);border:1px solid var(--line)}
+.client-requests .rq-buttons button.rq-save,#dealDrawer .rq-buttons button.rq-save{background:#1762ad;color:white}
+.request-box [role=status],.request-box .rq-warn{color:var(--bad)}
+.client-requests .rq-buttons button,#dealDrawer .rq-buttons button{font-size:12px;padding:7px}
+@media(max-width:680px){.client-requests{max-height:37dvh;padding:4px}.request-box{padding:9px;font-size:.85rem;gap:5px}.rq-buttons{gap:4px}.rq-edit label{width:100%}}
+/* Подсказка привязана к полю ввода, в том числе при изменении его высоты. */
+#chat-app #chatMsgs .step-again{display:none}
+#chat-app #chatMsgs.step-review .cm.out .step-again{
+  display:inline-block;padding:1px 5px;margin-left:6px;border:1px solid currentColor;border-radius:6px;
+  background:transparent;font:inherit;color:inherit;cursor:pointer;line-height:1.35
+}
+#chat-app #chatMsgs.step-review .step-again:is(:hover,:focus-visible){text-decoration:underline}
+@media(hover:hover) and (min-width:761px){
+  #chat-app #chatMsgs.step-review .cm.out:has(~.cm.out):not(:hover,:focus-within) .step-again{opacity:0}
+}
+#chat-app .next-anchor{position:relative;flex:0 0 0;height:0;width:100%;min-width:0;z-index:5}
+#chat-app .next-anchor #chatQuote:not(:empty){
+  display:block;position:absolute;inset:auto 0 0 0;width:100%;box-sizing:border-box;
+  padding:12px 12px 8px;max-height:min(var(--step-max,380px),65dvh);overflow:auto;overscroll-behavior:contain;
+  scrollbar-width:thin;scrollbar-color:var(--line) transparent
+}
+#chat-app #chatMsgs.has-next{padding-bottom:calc(var(--step-gap) + 10px)!important}
+#chat-app .next-anchor .quote-step{
+  width:100%;max-width:680px;margin:0 auto;border-radius:16px;border:1px solid var(--blue);
+  padding:14px 16px;box-shadow:0 10px 24px #040f272b,0 1px 5px #071a3621;gap:8px;
+  animation:showNextStep .16s ease-out;transform-origin:center bottom;
+}
+@keyframes showNextStep{from{opacity:0;transform:translateY(8px) scale(.99)}to{opacity:1;transform:translateY(0) scale(1)}}
+@media(prefers-reduced-motion:reduce){#chat-app .next-anchor .quote-step{animation:none}}
+#chat-app .next-anchor .quote-step header{display:flex;align-items:center;gap:5px}
+#chat-app .next-anchor .quote-step header strong{font-size:.98rem}
+#chat-app .next-anchor .quote-step .qs-close{min-height:28px;min-width:28px;padding:0;line-height:1;font-size:19px;border:0;background:transparent;color:var(--muted)}
+#chat-app .next-anchor .quote-step .qs-close:hover{background:var(--blue-l);color:var(--blue)}
+#chat-app .next-anchor .quote-step .qs-days{display:flex;gap:6px;flex-wrap:wrap}
+#chat-app .next-anchor .quote-step button{font:600 13px "Segoe UI",sans-serif;padding:7px 10px;min-height:34px;width:auto;cursor:pointer}
+#chat-app .next-anchor .quote-step [data-recommended],#chat-app .next-anchor .quote-step [data-save]{background:#1762ad;color:white;border-color:#1762ad}
+#chat-app .next-anchor .quote-step .qs-reject{background:transparent;color:var(--muted);border:0}
+#chat-app .next-anchor .quote-step .qs-reject:hover{color:var(--bad);text-decoration:underline}
+#chat-app .next-anchor .quote-step .qs-why{font-size:13px;margin:0;line-height:1.35;color:var(--muted)}
+#chat-app .next-anchor .quote-step textarea.qs-action{font:400 15px/1.35 "Segoe UI",sans-serif;min-height:44px;min-width:0;width:100%;padding:8px 10px;resize:vertical;box-sizing:border-box;color:var(--ink);background:var(--card);border-radius:8px;border:1px solid var(--line);field-sizing:content}
+#chat-app .next-anchor .quote-step:has(>small:first-child){display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap}
+#chat-app .next-anchor .quote-step>small:first-child{flex:1 1 200px;color:var(--ink)}
+#chat-app .chat-thread:has(#chatRequests .request-box) #chatQuote:has(.qs-empty){display:none}
+#chat-app .chat-thread:has(#chatQuote .quote-step:not(.qs-empty)) #chatRequests{display:none}
+@media(max-width:760px){
+  #chat-app .next-anchor #chatQuote:not(:empty){padding:8px}
+  #chat-app .next-anchor .quote-step{padding:10px;gap:6px}
+  #chat-app .next-anchor .quote-step button{font-size:12px;padding:5px 8px}
+  #chat-app .next-anchor .quote-step textarea.qs-action{min-height:40px;font-size:14px}
+}
