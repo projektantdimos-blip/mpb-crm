@@ -241,10 +241,17 @@
     var url = photoUrl(r);
     return '<span class="x-rm ' + (cls || "") + (url ? " ph" : "") + '" style="background-color:' + roomColor(r) + (url ? ";background-image:url(" + url + ")" : "") + '">' + (url ? "" : ic(roomIcon(r))) + "</span>";
   }
+  function roomClass(r) {
+    return "x-dlg" + (r.id === S.cur ? " on" : "") + (r.unread > 0 ? " is-un" : "");
+  }
   function roomItem(r) {
     var hasU = r.urgent_open > 0, last = r.last, archived = !!r.archived;
     var archB = '<button type="button" class="x-archb" data-arch="' + E(r.id) + '" title="' + (archived ? "Вернуть из архива" : "В архив") + '">' + ic(archived ? "undo" : "archive") + "</button>";
-    return '<div class="x-dlg ' + (r.id === S.cur ? "on " : "") + '" data-r="' + E(r.id) + '">' + roomAv(r, r.kind === "task" ? "task" : "") + '<div class="m"><b>' + E(r.name) + (hasU ? '<span class="x-flame">' + ic("flame") + "</span>" : "") + "</b><span>" + (last ? E(last.user) + ": " + E(last.text) : E(r.descr)) + '</span></div><div class="tm">' + (last ? when(last.ts) : "") + "<br>" + (r.unread ? '<span class="x-un ' + (hasU ? "red" : "") + '">' + r.unread + "</span>" : "") + "</div>" + archB + "</div>";
+    var count = r.unread > 0 ? '<span class="x-un" aria-label="Непрочитанных сообщений ' + r.unread + '">' + r.unread + "</span>" : "";
+    return '<div class="' + roomClass(r) + '" data-r="' + E(r.id) + '">' + roomAv(r, r.kind === "task" ? "task" : "") +
+      '<div class="m"><b>' + E(r.name) + (hasU ? '<span class="x-flame">' + ic("flame") + "</span>" : "") + "</b><span>" +
+      (last ? E(last.user) + ": " + E(last.text) : E(r.descr)) + '</span></div><div class="tm">' +
+      (last ? when(last.ts) : "") + "<br>" + count + "</div>" + archB + "</div>";
   }
   function roomNameKey(name) {
     return (name || "").toLowerCase().replace(/ё/g, "е").trim().replace(/\s+/g, " ");
@@ -274,7 +281,7 @@
       var allVisible = urg.length === S.rooms.filter(function (r) { return r.urgent_open > 0; }).length;
       html += '<div class="x-grp red"><button type="button" id="tUrgChip" title="Открыть первое срочное сообщение">' + ic("flame") + 'Срочное · ' + n + '</button>'
         + (allVisible ? '<button type="button" class="x-urgclr" data-uc="" title="Отметить все срочные прочитанными — уйдут из списка">Убрать все</button>' : "")
-        + '</div>' + urg.map(function (r) { return '<div class="x-dlg" data-r="' + E(r.id) + '"><span data-i="!" class="x-rm red">' + ic("flame") + '</span><div class="m"><b>' + E(r.name) + "</b><span>" + E(r.last ? r.last.user + ": " + r.last.text : "") + '</span></div><button type="button" class="x-urgx" data-uc="' + E(r.id) + '" title="Убрать срочное в этом чате" aria-label="Убрать срочное">×</button></div>'; }).join("");
+        + '</div>' + urg.map(function (r) { return '<div class="' + roomClass(r) + '" data-r="' + E(r.id) + '"><span data-i="!" class="x-rm red">' + ic("flame") + '</span><div class="m"><b>' + E(r.name) + "</b><span>" + E(r.last ? r.last.user + ": " + r.last.text : "") + '</span></div><button type="button" class="x-urgx" data-uc="' + E(r.id) + '" title="Убрать срочное в этом чате" aria-label="Убрать срочное">×</button></div>'; }).join("");
     }
     if (read.length) {
       var label = q || tab === "chan" ? "Каналы" : tab === "task" ? "Диалоги по задачам" : "Каналы и диалоги";

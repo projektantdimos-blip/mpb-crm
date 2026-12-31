@@ -356,6 +356,52 @@
     return load(false).then(function () { return findFor(title, peer); }).catch(function () { return null; });
   };
 
+  // В переписке сначала учитываем уже сохранённую связь заявки с диалогом.
+  // Общий телефон, похожие названия и внутренние номера чата не подтверждают заказчика.
+  function chatPeer(t) {
+    const peer=String(t.peer||"").trim();
+    if(emails(peer).length)return emails(peer)[0];
+    if(phones(peer).length && (/^\+/.test(peer)||!["tg","max","avito"].includes(t.channel)))return peer;
+    return "";
+  }
+  function samePeer(value,peer) {
+    const mail=emails(peer)[0],phone=phones(peer)[0];
+    return !!((mail&&emails(value).includes(mail))||(phone&&phones(value).includes(phone)));
+  }
+  K.chatCustomer = async function(t) {
+    await load(false);
+    const peer=chatPeer(t),name=norm(t.title);
+    const linked=S.list.filter(c=>c.leads.some(l=>l.threadId&&l.threadId===t.id));
+    if(linked.length===1)return linked[0];
+    const pool=linked.length?linked:S.list;
+    const byPeer=peer?pool.filter(c=>Object.values(c.contacts).some(x=>samePeer(x.text,peer))):[];
+    if(byPeer.length===1)return byPeer[0];
+    const matches=(byPeer.length?byPeer:pool).filter(c=>name&&c.key===name);
+    return matches.length===1?matches[0]:null;
+  };
+  K.leadFromChat = async function(t) {
+    const c=await K.chatCustomer(t),peer=chatPeer(t);
+    const data={threadId:t.id,owner:window.MPBC?.me?.name||"",phoneEmail:peer,
+      funnel:t.channel==="avito"?"Авито":t.channel==="site"?"Сайт":"Переписка"};
+    if(!c)return data;
+    data.customer=c.name;
+    const linked=c.leads.filter(l=>l.threadId===t.id);
+    const addresses=[...new Set(linked.map(l=>String(l.object||"").trim()).filter(Boolean))];
+    if(addresses.length===1)data.object=addresses[0];
+    const contacts=Object.values(c.contacts);
+    const matching=contacts.filter(x=>samePeer(x.text,peer));
+    const tied=linked.map(l=>({name:l.contact,text:l.phoneEmail})).filter(x=>x.name||x.text);
+    const candidates=matching.length?matching:tied.length?tied:contacts;
+    const unique=field=>{
+      const values=[...new Set(candidates.map(x=>String(x[field]||"").trim()).filter(Boolean))];
+      return values.length===1?values[0]:"";
+    };
+    data.contact=unique("name");
+    const info=unique("text");
+    data.phoneEmail=info&&peer&&!samePeer(info,peer)?peer+" · "+info:info||peer;
+    return data;
+  };
+
   /* ---------- дубли ---------- */
   function dupsHtml() {
     if (!S.dups.length) return '<div class="x-panel"><div class="x-empty">Дублей не найдено — каждый заказчик записан одним способом</div></div>';

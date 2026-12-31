@@ -221,7 +221,7 @@
       + (cur ? "" : '<option value="">Кому передать?</option>') + pl.map(function (x) { return "<option" + (x.name === cur ? " selected" : "") + ">" + E(x.name) + "</option>"; }).join("")
       + '</select><input class="ai-dinp" data-dedit="passnote" placeholder="Пометка: что сделать" value="' + E(edited(tid, "passnote", p.pass_note || tr.need || "")) + '"></div>'
       + '<div class="ai-acts"><button class="x-btn primary" data-dpass="1">Передать</button>' + (it.plan ? "" : '<button class="x-btn ghost" data-dpassopen="1">Отмена</button>') + "</div>"
-      + '<small class="ai-dctx">Сотрудник получит уведомление и письмо в «Мне передали»; из «Ждут решения» карточка уйдёт</small>';
+      + '<small class="ai-dctx">Сотрудник получит уведомление. Карточка исчезнет из списка «Ждут решения».</small>';
   }
   function money(n) { return Math.round(n || 0).toLocaleString("ru-RU") + " ₽"; }
   function b64(blob) { return new Promise(function (ok, bad) { var r = new FileReader(); r.onload = function () { ok(String(r.result).split(",")[1]); }; r.onerror = bad; r.readAsDataURL(blob); }); }

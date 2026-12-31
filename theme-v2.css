@@ -5,6 +5,7 @@
 :root{
   --blue:#1f5c99;--blue-d:#164a7d;--blue-l:#e8f1fb;--orange:#ee9264;
   --ink:#15233b;--muted:#6a768c;--line:#e5e9f2;--bg:#f2f5fa;--card:#ffffff;
+  --dialog-unread:#e0f2f4;--dialog-new:#006a76;
   --ok:#1f9d63;--ok-l:#e3f6ec;--bad:#d8453a;--bad-l:#fdeceb;--warn:#c98412;--warn-l:#fdf3dc;
   --surface-2:#f7f9fd;--brand-2:#3a86d6;--accent:#ee9264;--accent-soft:#fdf0e9;
   --side-1:#0d2746;--side-2:#14407a;
@@ -15,6 +16,7 @@
 :root[data-theme="dark"]{
   --blue:#5aa2ee;--blue-d:#79b4f4;--blue-l:#16294a;--orange:#f2a47c;
   --ink:#e9effb;--muted:#8e9db9;--line:#223455;--bg:#0a1322;--card:#121f38;
+  --dialog-unread:#10353f;--dialog-new:#72d7dc;
   --ok:#4cc58a;--ok-l:#143327;--bad:#ff7a70;--bad-l:#3d1f22;--warn:#e6a93e;--warn-l:#3a2f16;
   --surface-2:#172746;--brand-2:#79b4f4;--accent:#f2a47c;--accent-soft:#3a2a26;
   --side-1:#071426;--side-2:#0e2c55;
@@ -446,8 +448,20 @@ input:focus,select:focus,textarea:focus,#kpreg-app input:focus,#kpreg-app select
 .x-dlg .x-archb{flex:none;display:grid;place-items:center;width:26px;height:26px;border:0;border-radius:50%;background:transparent;color:var(--muted);cursor:pointer;opacity:.65;padding:0}
 .x-dlg .x-archb svg{width:15px;height:15px}
 .x-dlg .x-archb:hover{opacity:1;background:var(--surface-2)}
-.x-un{display:inline-grid;place-items:center;min-width:19px;height:19px;border-radius:20px;background:var(--accent);color:#3d1b08;font-size:.68rem;font-weight:800;margin-top:5px;padding:0 5px}
-.x-un.red{background:var(--bad);color:#fff}
+#team-app #tRooms .x-grp.new{color:var(--dialog-new)!important}
+#team-app #tRooms .x-dlg{margin-inline:8px;padding-inline:8px}
+#team-app #tRooms .x-dlg.is-un{
+  background:var(--dialog-unread)!important;border-bottom-color:transparent;border-radius:13px;
+  margin-block:4px;
+}
+#team-app #tRooms .x-dlg.is-un:hover{box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--dialog-new) 38%,transparent)}
+#team-app #tRooms .x-dlg.is-un .m b{color:var(--dialog-new);font-weight:750}
+#team-app #tRooms .x-dlg.is-un .m>span{color:var(--ink);font-weight:500}
+#team-app #tRooms .x-dlg.is-un :is(.tm,.x-archb){color:var(--dialog-new)}
+#team-app #tRooms .x-un{
+  display:inline-grid;place-items:center;min-width:19px;height:18px;border-radius:6px;padding:0 6px;
+  background:var(--dialog-new);color:var(--card);font-size:11px;font-weight:700;margin-top:5px;
+}
 .x-flame{color:var(--bad);display:inline-flex}.x-flame svg{width:14px;height:14px}
 .x-rm{width:36px;height:36px;border-radius:12px;display:grid;place-items:center;flex:none;background:var(--blue-l);color:var(--blue)}
 .x-rm.task{background:color-mix(in srgb,var(--tc,var(--blue)) 16%,transparent);color:color-mix(in srgb,var(--tc,var(--blue)) 75%,var(--ink))}

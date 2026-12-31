@@ -200,7 +200,7 @@
       b.innerHTML = '<div class="x-two"><div class="x-panel">' + (MR.rules.map(function (x) {
         return '<div class="auto ' + (x.enabled ? "" : "offr") + '" data-mr="' + x.id + '"><div class="fl"><span class="node t">' + ic("chat") + E(x.name) + '</span><span class="arr">' + ic("arrow") + '</span><span class="node a">' + ic("user") + "Передать: " + E(x.user || "—") + '</span></div><span class="runs"><b>' + x.runs + "</b> передано<br>" + E(ruleText(x.match)) + "</span></div>";
       }).join("") || '<div class="x-empty">Правил пока нет. Нажмите «Новая автоматизация» — например, «письма со счетами → бухгалтеру».</div>') + "</div>"
-        + '<div class="x-panel pad"><h3>Как это работает</h3><p class="x-sub">Каждое новое входящее письмо проверяется по правилам по порядку. Подошло — оно передаётся сотруднику: в «Переписке» у диалога появляется отметка «→ имя», сотрудник получает уведомление и видит письмо во вкладке «Мне передали».</p><p class="x-sub" style="margin:0">Письма можно также передавать вручную кнопкой «📨 Передать» в диалоге.</p></div></div>';
+        + '<div class="x-panel pad"><h3>Как это работает</h3><p class="x-sub">CRM проверяет входящие письма по порядку правил. При совпадении сотрудник получает уведомление. Найти диалог можно в «Переписке» по имени или адресу отправителя.</p></div></div>';
       if (isAdmin()) b.querySelectorAll("[data-mr]").forEach(function (row) { row.onclick = function () { mailEditor(MR.rules.filter(function (x) { return x.id === +row.dataset.mr; })[0]); }; });
     }).catch(function (e) { b.innerHTML = '<div class="x-panel"><div class="x-empty">' + E(e) + "</div></div>"; });
   }
