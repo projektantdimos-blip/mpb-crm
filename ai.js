@@ -599,6 +599,7 @@
       task_label: t ? cut(label(t), 160) : "", remind: $("qtRem").value, wait: $("qtWait").classList.contains("on"), src: "ai" };
     $("qtSend").disabled = true;
     C.call("/orders", { body: body }).then(function (o) {
+      if (self) window.MPBX?.refreshMine(true);
       if (t) S.ctx = +t.row;
       close(); U.toast(self ? "Поставлено себе — напомню" : "Поручено: " + o.to_name + (body.wait ? " — жду подтверждения" : ""));
       C.fast && C.fast();

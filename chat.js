@@ -488,6 +488,7 @@
     el.head.innerHTML='<button class="back" id="chatBack" aria-label="К списку">'+mv.icon("back")+'</button>'+
       '<div class="hava" style="'+avStyle(ci,av)+'">'+(av?"":esc(ini))+'</div>'+
       '<div class="hmain"><b>'+esc(t.title||t.peer)+'</b><small>'+esc(ci.label)+(t.title!==t.peer?' · '+esc(t.peer):'')+'</small></div>'+
+      (window.MPBQuickTask?.button() || "")+
       '<button class="mv-client" type="button" id="chatInfoBtn" aria-label="Карточка клиента" aria-expanded="'+el.wrap.classList.contains("show-info")+'" title="Клиент и связанные дела">'+mv.icon("panel")+'<span>Клиент</span></button>';
     document.getElementById("chatBack").onclick = closeDlg;
     renderInfo(t);

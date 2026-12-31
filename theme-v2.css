@@ -1635,10 +1635,10 @@ body.kb-open .bottomnav{display:none!important}
 
 @media (max-width:760px){
   /* страница под открытым диалогом не двигается */
-  html:has(#chat-app .chat-wrap.has-sel.has-sel),html:has(#team-app .x-chat.room-open.room-open){overflow:hidden!important;height:100%;overscroll-behavior:none}
-  body:has(#chat-app .chat-wrap.has-sel.has-sel),body:has(#team-app .x-chat.room-open.room-open){overflow:hidden!important;height:100%!important;overscroll-behavior:none}
-  body:has(#chat-app .chat-wrap.has-sel.has-sel) .bottomnav,body:has(#team-app .x-chat.room-open.room-open) .bottomnav,
-  body:has(#chat-app .chat-wrap.has-sel.has-sel) #apiGear,body:has(#team-app .x-chat.room-open.room-open) #apiGear{display:none!important}
+  html:has(#chat-app:not([style*="none"]) .chat-wrap.has-sel.has-sel),html:has(#team-app:not([style*="none"]) .x-chat.room-open.room-open){overflow:hidden!important;height:100%;overscroll-behavior:none}
+  body:has(#chat-app:not([style*="none"]) .chat-wrap.has-sel.has-sel),body:has(#team-app:not([style*="none"]) .x-chat.room-open.room-open){overflow:hidden!important;height:100%!important;overscroll-behavior:none}
+  body:has(#chat-app:not([style*="none"]) .chat-wrap.has-sel.has-sel) .bottomnav,body:has(#team-app:not([style*="none"]) .x-chat.room-open.room-open) .bottomnav,
+  body:has(#chat-app:not([style*="none"]) .chat-wrap.has-sel.has-sel) #apiGear,body:has(#team-app:not([style*="none"]) .x-chat.room-open.room-open) #apiGear{display:none!important}
 
   /* окно диалога = видимая часть экрана */
   html body #chat-app .chat-wrap.has-sel.has-sel,html body #team-app .x-chat.room-open.room-open{position:fixed!important;inset:auto!important;left:0!important;right:0!important;

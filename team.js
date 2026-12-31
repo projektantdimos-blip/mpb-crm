@@ -627,6 +627,7 @@
     return '<div class="x-th-h"><button type="button" class="x-back" id="tBack" aria-label="К списку чатов">←</button>'
       + roomAv(room, room.kind === "task" ? "task" : ai ? "ai" : "")
       + '<div><b title="' + E(room.name) + '">' + E(room.name) + '</b><small title="' + E(room.descr) + '">' + E(room.descr) + "</small></div>"
+      + (window.MPBQuickTask?.button() || "")
       + (link ? '<a class="x-hbtn x-room-link" href="' + link + '" title="' + caption + '" aria-label="' + caption + '">' + ic(ai ? "file" : "tasks") + "<span>" + caption + "</span></a>" : "")
       + (ai ? '<button type="button" class="x-btn ghost x-ainew" id="tAiNew" title="Следующее сообщение начнёт новое КП">Новое КП</button>' : "")
       + (!ai && !S.aiOff ? '<button type="button" class="x-hbtn x-sumbtn" id="tSum" title="ИИ: кратко — что решили, кому что поручили" aria-label="Кратко: что решили">' + ic("zap") + "<span>Кратко</span></button>" : "")

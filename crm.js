@@ -215,11 +215,12 @@
     paintBadges();
     var chip = $("meChip");
     if (chip) {
-      chip.innerHTML = C.me ? E(C.me.name) + "<small>" + (C.me.role === "admin" ? "руководитель · кабинет" : "личный кабинет") + "</small>" : "Войти<small>вход по PIN</small>";
+      document.querySelector(".sb-avatar").textContent = C.me ? C.me.name.slice(0, 1).toUpperCase() : "–";
+      chip.innerHTML = C.me ? E(C.me.name) + "<small>" + (C.me.role === "admin" && C.me.name !== "Руководитель" ? "Руководитель" : "Личный кабинет") + "</small>" : "Войти<small>вход по PIN</small>";
       chip.onclick = function () { location.hash = "#/me"; };
     }
     var nb = document.querySelector('#topnav button[data-notif]');
-    if (nb) nb.onclick = function (e) { e.stopPropagation(); C.toggleNotifs(); };
+    if (nb) nb.onclick = function (e) { e.stopPropagation(); MPBNav.close(); C.toggleNotifs(); };
   };
   C.on("login", C.afterNav); C.on("logout", C.afterNav); C.on("ready", C.afterNav);
   C.isEngineer = function () {                    // «Инженер ТО»; до ответа /me — по запомненной роли

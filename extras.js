@@ -191,7 +191,7 @@
       else { t = "ТО проведено: " + e.name; sub = "Отмечено во вкладке «ТО МПБ»"; }
       ev.push({ d: d, k: "to", c: e.kind === "done" ? "#9aa7bd" : "#1f9d8a", t: t, sub: sub, who: e.spec, h: "#/to", over: over });
     });
-    myList().filter(function (x) { return !x.done; }).forEach(function (x) { ev.push({ d: x.d, k: "my", c: MY_COLOR, t: (x.tm ? x.tm + " " : "") + x.t, sub: "Моё напоминание", who: "me", h: "#/my" }); });
+    myList().filter(function (x) { return !x.done && x.d; }).forEach(function (x) { ev.push({ d: x.d, k: "my", c: MY_COLOR, t: (x.tm ? x.tm + " " : "") + x.t, sub: x.order && !x.self ? "Поручение · " + x.author : "Моё напоминание", who: "me", h: "#/my" }); });
     return ev.filter(function (e) { return (cal.kind === "all" || e.k === cal.kind) && (cal.who === "all" || e.who === cal.who || (e.who === "me" && cal.who === "me")); });
   }
 
@@ -264,10 +264,11 @@
      Режим «сервер» (после входа по PIN): напоминания хранятся на сервере, приходят на все устройства,
      в Telegram и push даже при закрытом приложении. Режим «устройство» (без входа): как раньше — localStorage.
      ================================================================ */
-  var MY = null, myNext = 1, mySel = null;
+  var MY = null, myNext = 1, mySel = null, myVersion = null, myRequest = 0, myError = false;
   function srv() { return !!(window.MPBC && MPBC.loggedIn()); }
   function fromServer(r) {
-    return { id: r.id, t: r.title, d: r.d, tm: r.tm, b: r.before, rep: r.rep, task: r.task_row, tl: r.task_label, done: !!r.done, fired: !!r.fired, fireTs: r.fire_ts * 1000, created: (r.created || 0) * 1000, server: true };
+    return { id: r.id, t: r.title, d: r.d, tm: r.tm, b: r.before, rep: r.rep, task: r.task_row, tl: r.task_label, done: !!r.done, fired: !!r.fired, fireTs: r.fire_ts * 1000, created: (r.created || 0) * 1000, server: true,
+      order: r.order_id, author: r.author, self: r.self, details: r.details, note: r.note, status: r.status, remind: r.remind };
   }
   function localLoad() {
     var a; try { a = JSON.parse(localStorage.getItem("mpb_my") || "[]"); } catch (e) { a = []; }
@@ -280,9 +281,14 @@
   /* загрузка списка: с сервера или с устройства; при первом входе переносит локальные записи на сервер */
   function myLoad() {
     if (!srv()) { MY = localLoad(); return Promise.resolve(MY); }
-    if (MPBC.isEngineer && MPBC.isEngineer()) { MY = []; return Promise.resolve(MY); }   // инженеру ТО «Мои задачи» недоступны
-    return MPBC.call("/reminders").then(function (rs) {
+    var uid = MPBC.me.id, request = ++myRequest;
+    var path = "/me/tasks" + (cur() === "my" && !document.hidden ? "?opened=true" : "");
+    function current() { return request === myRequest && uid === MPBC.me?.id; }
+    return MPBC.call(path).then(function (rs) {
+      if (!current()) return MY || [];
+      myError = false;
       MY = rs.map(fromServer);
+      if (MPBC.isEngineer()) return MY;
       var done = false; try { done = localStorage.getItem("mpb_my_imported") === "1"; } catch (e) {}
       var loc = done ? [] : localLoad().filter(function (x) { return !x.done && fireAtLocal(x) > Date.now() - 29 * 864e5; });
       if (!loc.length) { try { localStorage.setItem("mpb_my_imported", "1"); } catch (e) {} return MY; }
@@ -290,9 +296,10 @@
       return MPBC.call("/reminders/import", { body: { items: items } }).then(function () {
         try { localStorage.setItem("mpb_my_backup", localStorage.getItem("mpb_my") || "[]"); localStorage.removeItem("mpb_my"); localStorage.setItem("mpb_my_imported", "1"); } catch (e) {}
         toast("Перенёс личные напоминания на сервер: " + loc.length);
-        return MPBC.call("/reminders").then(function (rs2) { MY = rs2.map(fromServer); return MY; });
+        if (!current()) return MY || [];
+        return MPBC.call(path).then(function (rs2) { if (current()) MY = rs2.map(fromServer); return MY; });
       }, function () { return MY; });
-    }).catch(function () { return MY || []; });
+    }).catch(function () { if (current()) myError = true; return MY || []; });
   }
   function fireAtLocal(x) {
     var d = pd(x.d); if (!d) return 0;
@@ -344,7 +351,9 @@
     var b = document.createElement("div"); b.className = "x-banner";
     b.innerHTML = "<b>Напоминание" + (x.b ? " · " + beforeLabel(x.b) : "") + "</b><p>" + E(x.t) + (x.tm ? " — " + E(when(pd(x.d) || today())) + ", " + E(x.tm) : "") + '</p><div class="acts"><button class="x-btn primary" data-a="done" style="padding:8px 14px">Выполнено</button><button class="x-btn ghost" data-a="snz" style="padding:8px 14px">Через 10 мин</button>' + (x.task ? '<button class="x-btn ghost" data-a="open" style="padding:8px 14px">Открыть задачу</button>' : "") + "</div>";
     b.querySelector('[data-a="done"]').onclick = function () { setDone(x, true); b.remove(); };
-    b.querySelector('[data-a="snz"]').onclick = function () { snooze(x); b.remove(); };
+    var snz = b.querySelector('[data-a="snz"]');
+    if (MPBC.isEngineer() || x.id < 0) snz.remove();
+    else snz.onclick = function () { snooze(x); b.remove(); };
     var op = b.querySelector('[data-a="open"]'); if (op) op.onclick = function () { go("#/task/" + x.task); b.remove(); };
     banners().appendChild(b);
     systemNotify(x); paintMyIfOpen();
@@ -356,7 +365,7 @@
   function tick() {
     var now = Date.now(), changed = false;
     myList().forEach(function (x) {
-      if (x.done) return;
+      if (x.done || (x.order && (!x.d || !x.fireTs || x.remind === "none" || x.fired))) return;
       var t = fireAt(x); if (t == null || now < t) return;
       if (x.server) { if (!shown[x.id + ":" + x.fireTs] && now - Math.max(t, x.created || 0) < 12 * 3600e3) { fire(x); changed = true; } else if (!shown[x.id + ":" + x.fireTs]) markShown(x.id + ":" + x.fireTs); }
       else if (!x.fired) { fire(x); changed = true; }
@@ -364,6 +373,16 @@
     return changed;
   }
   function setDone(x, done) {
+    if (x.order) {
+      if (!done || x.done || x.saving) return;
+      x.saving = true;
+      MPBC.call("/orders/" + x.order + "/done", {body:{}}).then(function () {
+        toast(x.self ? "Задача выполнена" : "Поручение выполнено");
+        return refreshMine();
+      }).catch(function (e) { toast(String(e)); refreshMine(); })
+        .finally(function () { x.saving = false; });
+      return;
+    }
     if (x.server) {
       MPBC.call("/reminders/" + x.id + "/done", { body: { done: done } }).then(function () { return myLoad(); }).then(function () { X.badge(); paintMyIfOpen(); }).catch(function (e) { toast(String(e)); });
       return;
@@ -375,7 +394,7 @@
   function paintMyIfOpen() { if (cur() === "my") paintMy(); }
 
   X.badge = function () {
-    var n = myList().filter(function (x) { return !x.done && pd(x.d) && pd(x.d) <= today(); }).length;
+    var n = myList().filter(function (x) { return !x.done && (x.order || (pd(x.d) && pd(x.d) <= today())); }).length;
     document.querySelectorAll('#topnav button[data-goto="#/my"], #bottomnav button[data-goto="#/my"]').forEach(function (b) {
       var o = b.querySelector(".chat-badge"); if (o) o.remove();
       if (n) { var s = document.createElement("span"); s.className = "chat-badge"; s.textContent = n; b.appendChild(s); }
@@ -385,12 +404,17 @@
   var myPrefill = null, myEdit = null;          // myEdit — id задачи, которую сейчас правят в форме сверху
   X.remindTask = function (row, customer) { myPrefill = { task: row, text: "Задача: " + (customer || "") + " — " }; if (location.hash === "#/my") renderMy(); else go("#/my"); };
 
+  function refreshMine() {
+    return myLoad().then(function () { X.badge(); if (cur() === "my") paintMy(true); });
+  }
+  X.refreshMine = function (showAll) { if (showAll) mySel = null; return refreshMine(); };
   function renderMy() {
     var el = mount("my-app");
-    el.innerHTML = head("Мои задачи", "Поставьте себе задачу — приложение напомнит в нужное время", "") + '<div class="wrap"><div id="myBody"></div></div>';
+    mySel = null;
+    el.innerHTML = head("Мои задачи", MPBC.isEngineer() ? "Назначенные вам задачи" : "Поручения и личные напоминания", "") + '<div class="wrap"><div id="myBody"></div></div>';
     paintMy();
-    myLoad().then(function () { if (cur() === "my") paintMy(); X.badge(); });
-    load(false).then(function () { if (cur() === "my") fillTaskSelect(); }, function () {});
+    refreshMine();
+    if (!MPBC.isEngineer()) load(false).then(function () { if (cur() === "my") fillTaskSelect(); }, function () {});
   }
   function fillTaskSelect() {
     var sel = $("myTask"); if (!sel || !S.tasks) return;
@@ -402,12 +426,25 @@
 
   function todoHtml(x) {
     var d = pd(x.d), over = d && d < today() && !x.done;
+    if (x.order) {
+      var label = x.status === "done" ? "На проверке" : x.done ? "Выполнено" : "Отметить выполненным";
+      return '<div class="x-todo my-order' + (x.done ? " done" : "") + '" data-id="' + x.id + '" data-order="' + x.order + '">' +
+        '<button class="ck" data-a="ck" title="' + label + '" aria-label="' + label + '"' + (x.done ? " disabled" : "") + '>' + ic("check") + '</button>' +
+        '<div class="bx"><div class="tt">' + E(x.t) + '</div>' +
+        (x.details ? '<div class="my-detail">' + E(x.details) + '</div>' : "") +
+        (x.note && !x.done ? '<div class="my-detail my-return">' + E(x.note) + '</div>' : "") +
+        '<div class="mt"><span class="x-pill blue">' + ic("user") + (x.self ? "Себе" : "От кого · " + E(x.author || "Сотрудник")) + '</span>' +
+        (d ? '<span class="x-pill ' + (over ? "over" : "") + '">' + ic("clock") + when(d) + (x.tm ? ", " + E(x.tm) + " мск" : "") + '</span>' : "") +
+        (x.done ? '<span class="x-pill">' + label + '</span>' : "") +
+        (x.task ? '<button class="x-pill acc" data-a="task">' + ic("tasks") + E(x.tl || taskLabel(x.task)) + '</button>' : "") +
+        '</div></div></div>';
+    }
     return '<div class="x-todo ' + (x.done ? "done" : "") + '" data-id="' + x.id + '"><button class="ck" data-a="ck" title="Выполнено">' + ic("check") + '</button><div class="bx"><div class="tt">' + E(x.t) + '</div><div class="mt">'
       + '<span class="x-pill ' + (over ? "over" : "blue") + '">' + ic("bell") + (d ? when(d) : "без даты") + (x.tm ? ", " + E(x.tm) : "") + " · " + beforeLabel(x.b || 0) + "</span>"
       + (x.rep ? '<span class="x-pill">' + ic("repeat") + repLabel(x.rep) + "</span>" : "")
       + (x.task ? '<span class="x-pill acc" style="cursor:pointer" data-a="task">' + ic("tasks") + E(x.tl || taskLabel(x.task)) + "</span>" : "") + '</div></div><button class="del ed" data-a="edit" title="Изменить">✎</button><button class="del" data-a="del" title="Удалить">' + ic("trash") + "</button></div>";
   }
-  function paintMy() {
+  function paintMy(listOnly) {
     var body = $("myBody"); if (!body) return;
     var list = myList(), tdy = today(), tdyIso = iso(tdy), i;
     var keepText = $("myText") ? $("myText").value : (myPrefill ? myPrefill.text : "");
@@ -419,13 +456,31 @@
     var open = items.filter(function (x) { return !x.done; }).sort(function (a, b) { return (fireAt(a) || 0) < (fireAt(b) || 0) ? -1 : 1; });
     function grp(t, arr, cls) { return arr.length ? '<div class="x-gl ' + (cls || "") + '">' + t + " · " + arr.length + "</div>" + arr.map(todoHtml).join("") : ""; }
     var t1 = iso(addD(tdy, 1));
-    var done = items.filter(function (x) { return x.done; }).slice(-5).reverse();
-    var lh = grp("Просрочено", open.filter(function (x) { return x.d < tdyIso; }), "red") + grp("Сегодня", open.filter(function (x) { return x.d === tdyIso; })) + grp("Завтра", open.filter(function (x) { return x.d === t1; })) + grp("Позже", open.filter(function (x) { return x.d > t1; })) + grp("Выполнено", done);
-    var nx = list.filter(function (x) { return !x.done; }).sort(function (a, b) { return (fireAt(a) || 0) - (fireAt(b) || 0); })[0];
+    var done = items.filter(function (x) { return x.done; }).reverse();
+    var lh = grp("Просрочено", open.filter(function (x) { return x.d && x.d < tdyIso; }), "red") + grp("Сегодня", open.filter(function (x) { return x.d === tdyIso; })) +
+      grp("Без срока", open.filter(function (x) { return !x.d; })) + grp("Завтра", open.filter(function (x) { return x.d === t1; })) +
+      grp("Позже", open.filter(function (x) { return x.d > t1; })) + grp("Выполнено", done.slice(0, 5));
+    if (done.length > 5) lh += '<details class="my-history"><summary>Ещё выполненных · ' + (done.length-5) + '</summary>' + done.slice(5).map(todoHtml).join("") + '</details>';
+    if (myError) lh = '<button class="x-btn ghost" id="myRetry">Не удалось обновить задачи. Повторить</button>' + lh;
+    if (!lh) lh = '<div class="x-empty">' + (mySel ? "На этот день задач нет" : "Задач пока нет") + "</div>";
+    var nx = list.filter(function (x) { return !x.done && (!x.order || (x.d && !x.fired && x.remind !== "none")); }).sort(function (a, b) { return (fireAt(a) || 0) - (fireAt(b) || 0); })[0];
+    var phone = nx ? '<div class="x-push"><span class="pi"><img src="bear.png" alt=""></span><div><b>МПБ · напоминание' + (nx.b ? " " + beforeLabel(nx.b) : "") + "</b><small>" + E(nx.t) + '</small></div><span class="pt">' + E(nx.tm || "") + "</span></div>" : '<div class="x-push"><div><b>Нет предстоящих напоминаний</b></div></div>';
+    if (listOnly && $("myItems")) {
+      var preview = body.querySelector(".x-phone .x-push");
+      if (preview) preview.outerHTML = phone;
+      $("myWk").innerHTML = wk;
+      $("myItems").innerHTML = lh;
+      wireItems(body, startEdit);
+      return;
+    }
+    if (MPBC.isEngineer()) {
+      body.innerHTML = '<div class="x-wk" id="myWk">' + wk + '</div><div class="x-panel" id="myItems">' + lh + '</div>';
+      wireItems(body, startEdit);
+      return;
+    }
     var ns = notifState(), nCls = ns === "granted" ? "on" : ns === "denied" ? "bad" : "", nTxt = ns === "granted" ? ["Системные уведомления включены", "Напоминания появятся и в системе, пока приложение открыто (в том числе свёрнутое)"] : ns === "denied" ? ["Уведомления заблокированы в браузере", "Разрешите их в настройках сайта — иначе будут только сообщения внутри приложения"] : ns === "unsupported" ? ["Браузер не поддерживает уведомления", "Напоминания будут показываться внутри приложения"] : ["Системные уведомления выключены", "Включите, чтобы напоминания приходили поверх других окон"];
     var mode = srv() ? ["on", "Напоминания на сервере", "Хранятся на сервере и придут на все ваши устройства, в Telegram и push — даже при закрытом приложении (если включены в «Личном кабинете»)"] : ["", "Только на этом устройстве", "Напоминания придут, пока приложение открыто. Войдите по PIN в «Личном кабинете» — тогда они переедут на сервер"];
     var now = new Date(), nowTxt = p2(now.getHours()) + ":" + p2(now.getMinutes());
-    var phone = nx ? '<div class="x-push"><span class="pi"><img src="bear.png" alt=""></span><div><b>МПБ · напоминание' + (nx.b ? " " + beforeLabel(nx.b) : "") + "</b><small>" + E(nx.t) + '</small></div><span class="pt">' + E(nx.tm || "") + "</span></div>" : '<div class="x-push"><div><b>Пока пусто</b><small>Добавьте первое напоминание слева</small></div></div>';
     body.innerHTML = '<div class="x-two"><div>'
       + '<div class="x-wk" id="myWk">' + wk + "</div>"
       + '<div class="x-panel pad x-qadd" style="margin-bottom:18px"><div class="big"><input type="text" id="myText" placeholder="Что нужно сделать? Например: позвонить заказчику по пропускам" autocomplete="off"><button class="x-btn accent" id="myAdd">' + ic("plus") + "Добавить</button></div>"
@@ -433,7 +488,7 @@
       + '<div class="x-opt"><label>Напомнить</label><select id="myBefore">' + BEFORE.map(function (b) { return '<option value="' + b[0] + '">' + b[1] + "</option>"; }).join("") + "</select></div>"
       + '<div class="x-opt"><label>Повтор</label><select id="myRep">' + REPS.map(function (r) { return '<option value="' + r[0] + '">' + r[1] + "</option>"; }).join("") + "</select></div>"
       + '<div class="x-opt"><label>Привязать к задаче</label><select id="myTask"><option value="">— без привязки —</option></select></div></div></div>'
-      + '<div class="x-panel">' + (lh || '<div class="x-empty">Пока ничего нет. Добавьте напоминание — оно сработает в нужное время</div>') + "</div></div>"
+      + '<div class="x-panel" id="myItems">' + lh + "</div></div>"
       + '<div class="x-sticky"><div class="x-panel pad" style="margin-bottom:16px"><h3>Как придёт оповещение</h3><p class="x-sub">Telegram и push — в «Личном кабинете»</p>'
       + '<div class="x-notif ' + (mode[0] ? "on" : "") + '"><span class="dot"></span><div><b>' + mode[1] + "</b><small>" + mode[2] + "</small></div></div>"
       + (srv() ? "" : '<button class="x-btn ghost" id="myLogin" style="width:100%;justify-content:center;margin-bottom:12px">Войти по PIN</button>')
@@ -496,9 +551,19 @@
     $("myAdd").onclick = add; $("myText").onkeydown = function (e) { if (e.key === "Enter") add(); };
     var al = $("myAllow"); if (al) al.onclick = function () { Notification.requestPermission().then(function () { paintMy(); }); };
     var ml = $("myLogin"); if (ml) ml.onclick = function () { MPBC.requireLogin().then(function () { renderMy(); }, function () {}); };
-    body.querySelectorAll("#myWk div").forEach(function (b) { b.onclick = function () { mySel = (mySel === b.dataset.d) ? null : b.dataset.d; paintMy(); }; });
+    wireItems(body, startEdit);
+  }
+  function wireItems(body, startEdit) {
+    if ($("myRetry")) $("myRetry").onclick = refreshMine;
+    body.querySelectorAll("#myWk div").forEach(function (b) { b.onclick = function () { mySel = (mySel === b.dataset.d) ? null : b.dataset.d; paintMy(true); }; });
     body.querySelectorAll(".x-todo").forEach(function (r) {
       var x = myList().filter(function (z) { return z.id === +r.dataset.id; })[0]; if (!x) return;
+      if (x.order) {
+        r.querySelector('[data-a="ck"]').onclick = function () { setDone(x, true); };
+        var link = r.querySelector('[data-a="task"]');
+        if (link) link.onclick = function () { go("#/task/" + x.task); };
+        return;
+      }
       r.querySelector('[data-a="ck"]').onclick = function () { var was = x.done; setDone(x, !was); if (!was) toast("Готово", function () { setDone(x, false); }); };
       r.querySelector('[data-a="del"]').onclick = function () {
         if (x.server) {
@@ -516,21 +581,20 @@
 
   /* при входе/выходе список перечитывается из нужного места */
   if (window.MPBC) {
-    MPBC.on("login", function () { MY = null; myLoad().then(function () { X.badge(); paintMyIfOpen(); }); });
-    MPBC.on("logout", function () { MY = null; myList(); X.badge(); paintMyIfOpen(); });
+    MPBC.on("login", function () { MY = mySel = myEdit = myVersion = null; if (cur() === "my") renderMy(); else refreshMine(); });
+    MPBC.on("logout", function () { ++myRequest; MY = mySel = myEdit = myVersion = null; myList(); X.badge(); if (cur() === "my") renderMy(); });
+    MPBC.on("sync", function (s) {
+      if (!s?.orders || !srv()) return;
+      var version = s.orders.mine_updated || 0;
+      if (myVersion !== null && myVersion !== version) refreshMine();
+      myVersion = version;
+    });
   }
 
   /* ================================================================
      «Ещё» на телефоне
      ================================================================ */
-  X.more = function () {
-    var L = [["#/dash", "chart", "Сводка"], ["#/", "tasks", "Задачи"], ["#/cal", "cal", "Календарь"], ["#/my", "bell", "Мои задачи"], ["#/supplies","layers","Поставки оборудования"], ["#/kpreg/", "file", "Реестр КП"], ["#/calculations", "calc", "Рассчет стоимости"], ["#/clients", "users", "Реестр клиентов"], ["#/kpc", "calc", "Конструктор КП"], ["#/contracts", "file", "Договоры"], ["#/to", "wrench", "ТО МПБ"], ["#/pay", "wallet", "Реестр оплат"], ["#/team", "team", "Команда"], ["#/chat", "chat", "Переписка"], ["#/auto", "zap", "Автоматизация"], ["#/stages", "layers", "Этапы и сроки"], ["#/log", "history", "Журнал"], ["#/me", "user", "Кабинет"]];
-    var v = document.createElement("div"); v.className = "x-veil on";
-    v.innerHTML = '<div class="x-sheet"><h3>Все разделы <small style="font-weight:400;color:var(--muted);font-size:.7rem;margin-left:6px">версия ' + (window.MPB_VERSION || "?") + '</small></h3><div class="grid">' + L.map(function (x) { return '<button data-g="' + x[0] + '">' + ic(x[1]) + x[2] + "</button>"; }).join("") + "</div></div>";
-    v.onclick = function (e) { if (e.target === v) v.remove(); };
-    v.querySelectorAll("[data-g]").forEach(function (b) { b.onclick = function () { v.remove(); go(b.dataset.g); }; });
-    document.body.appendChild(v);
-  };
+  X.more = window.MPBNav.open;
 
   /* ---------- маршрутизация ---------- */
   X.render = function (sec) {
