@@ -11,7 +11,7 @@
     nav.close();
     const me = C.me.id, key = "mpb_recent_assignees_"+me;
     const project = C.isEngineer()?null:location.hash.match(/^#\/task\/(\d+)/);
-    const projectName = project && document.getElementById("f_customer")?.value;
+    const projectName = project && document.getElementById("tc-title")?.textContent;
     const d = nav.modal("Поставить задачу",
       '<form><div class="sb-fields">'+
       '<label class="sb-label" for="sbWhat">Что сделать</label>'+

@@ -5,8 +5,8 @@
   "use strict";
   var X = window.MPBX = {};
   var OVERDUE_DAYS = 5;                       // как в реестре КП: «давно не звонили»
-  var ARCHIVE = { "Отложено": 1, "Выиграно": 1, "Отказ": 1 };
-  var STATUS_ORDER = [["Новое обращение", "#3a86d6"], ["КП отправлено", "#6f6fe0"], ["Переговоры", "#e0a21c"], ["Согласование условий", "#1fb3b3"], ["Выиграно", "#1f9d63"]];
+  var ARCHIVE = { "Отложено": 1, "Выиграно": 1, "Частично оплачено": 1, "Оплачено": 1, "Отказ": 1 };
+  var STATUS_ORDER = [["Новое обращение", "#3a86d6"], ["КП отправлено", "#6f6fe0"], ["Переговоры", "#e0a21c"], ["Согласование условий", "#1fb3b3"], ["Выиграно", "#1f9d63"], ["Частично оплачено", "#d0882e"], ["Оплачено", "#087755"]];
   var MONTHS = ["январь", "февраль", "март", "апрель", "май", "июнь", "июль", "август", "сентябрь", "октябрь", "ноябрь", "декабрь"];
   var MSHORT = ["янв", "фев", "мар", "апр", "май", "июн", "июл", "авг", "сен", "окт", "ноя", "дек"];
   var DAYS = ["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"];
@@ -132,7 +132,7 @@
     /* заявки по месяцам (6 последних) */
     var mo = [], base = new Date(tdy.getFullYear(), tdy.getMonth() - 5, 1), i;
     for (i = 0; i < 6; i++) { var d0 = new Date(base.getFullYear(), base.getMonth() + i, 1); mo.push({ y: d0.getFullYear(), m: d0.getMonth(), all: 0, won: 0 }); }
-    leads.forEach(function (l) { var d = pd(l.date); if (!d) return; mo.forEach(function (x) { if (x.y === d.getFullYear() && x.m === d.getMonth()) { x.all += +l.amount || 0; if (l.status === "Выиграно") x.won += +l.amount || 0; } }); });
+    leads.forEach(function (l) { var d = pd(l.date); if (!d) return; mo.forEach(function (x) { if (x.y === d.getFullYear() && x.m === d.getMonth()) { x.all += +l.amount || 0; if (["Выиграно","Частично оплачено","Оплачено"].includes(l.status)) x.won += +l.amount || 0; } }); });
     var mx = 0; mo.forEach(function (x) { mx = Math.max(mx, x.all); }); mx = mx || 1;
     var W = 560, H = 210, pl = 8, pb = 26, gap = (W - pl - 8) / 6, bw = 40, ch = H - pb - 18, bars = "";
     mo.forEach(function (x, k) { var xx = pl + k * gap + (gap - bw) / 2, h1 = ch * x.all / mx, h2 = ch * x.won / mx, y1 = H - pb - h1;

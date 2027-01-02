@@ -1,0 +1,206 @@
+/* Таблица договоров. Вся область прокрутки находится под панелью и заголовками. */
+.tt-layout {
+  --tt-accent:#165fa9; --tt-text:#192f4c; --tt-dim:#5f7189; --tt-edge:#dde5ef;
+  --tt-red:#b83039; --tt-amber:#925504; --tt-green:#107256;
+  --tt-pad:16px; --tt-gap:12px; --tt-slot:36px;
+  display:flex;position:relative;min-width:0;container:task-layout / inline-size;
+}
+.tt-root {
+  flex:1;container: task-area / inline-size;
+  height:100dvh; min-width:0; display:flex; flex-direction:column;
+  background:var(--card); color:var(--tt-text); font-size:14px; line-height:1.35;
+  font-variant-numeric:tabular-nums;
+}
+[data-theme=dark] .tt-layout {
+  --tt-accent:#8bc1ff; --tt-text:var(--ink); --tt-dim:#a4b5cd; --tt-edge:var(--line);
+  --tt-red:#ff8f88; --tt-amber:#f6bf66; --tt-green:#6bdfac;
+}
+@media(max-width:900px) {
+  body:has(#tasks-app .tt-root) #subnavM:empty{display:none}
+  .tt-root{height:calc(100dvh - 57px - env(safe-area-inset-bottom))}
+  body.kb-open .tt-root{height:var(--vvh,100dvh)}
+}
+.tt-root button,.tt-root a,.tt-owner {
+  display:inline-flex; justify-content:center; align-items:center; gap:7px;
+  border:0; background:none; padding:0; color:inherit; font:inherit; cursor:pointer; min-width:0;
+}
+.tt-root :is(button,a,select):focus-visible,.tt-owner:focus-within{outline:2px solid var(--brand-2);outline-offset:-2px}
+.tt-root svg.i{width:17px;height:17px}
+.tt-tools,.tt-status,.tt-switch,.tt-kind,.tt-person,.tt-stage-line,.tt-progress,.tt-time strong{
+  display:flex;align-items:center;gap:7px;min-width:0;
+}
+.tt-tools {
+  padding:12px var(--tt-pad);gap:8px;flex:none;border-bottom:1px solid var(--tt-edge);
+  font-weight:550;font-size:13.5px;white-space:nowrap;color:var(--tt-dim);
+}
+.tt-status,.tt-switch{gap:3px;flex:none}
+.tt-status button,.tt-root .tt-icon,.tt-root .tt-primary {
+  border-radius:8px;min-height:var(--tt-slot);padding:0 8px;flex:none;gap:6px;
+}
+.tt-status b {
+  font-size:12px; font-weight:650; min-width:21px; line-height:16px; border-radius:6px;
+  padding:2px 6px; background:var(--bg);color:var(--tt-dim);
+}
+.tt-status [data-status=overdue] b{color:var(--tt-red);background:var(--bad-l)}
+.tt-status [data-status=soon] b{color:var(--tt-amber);background:var(--warn-l)}
+.tt-status [data-status=closed] b{color:var(--tt-green);background:var(--ok-l)}
+.tt-status button:hover,.tt-root .tt-icon:hover,.tt-owner:hover,.tt-root .tt-edit:hover{background:var(--surface-2);color:var(--tt-accent)}
+.tt-tools button[aria-pressed=true],.tt-root .tt-chosen{background:var(--blue-l);color:var(--tt-accent);font-weight:650}
+.tt-status [data-status=open][aria-pressed=true] b{background:color-mix(in srgb,var(--blue) 12%,var(--blue-l));color:var(--tt-accent)}
+.tt-search {
+  display:flex;align-items:center;min-width:90px;max-width:400px;flex:1;margin-left:auto;
+  border:1px solid var(--tt-edge);border-radius:9px;background:var(--surface-2);padding:0 10px;gap:8px;height:var(--tt-slot);
+}
+.tt-root .tt-search input {
+  display:block;min-width:0;width:100%;height:100%;padding:0;background:transparent;
+  outline:0;box-shadow:none;border:0;color:var(--ink);font:inherit;font-weight:400;font-size:13px;
+}
+.tt-search input::placeholder{color:var(--tt-dim)}
+.tt-search:focus-within{border-color:var(--brand-2);box-shadow:0 0 0 2px #266ab51a;background:var(--card)}
+.tt-switch{border:1px solid var(--tt-edge);border-radius:9px;padding:2px;gap:1px}
+.tt-root .tt-icon{padding:0;width:var(--tt-slot);border:1px solid var(--tt-edge)}
+.tt-switch .tt-icon{min-height:calc(var(--tt-slot) - 6px);width:32px;border:0;border-radius:6px}
+.tt-root .tt-primary{padding:0 14px;background:#1965b8;color:white;font-weight:600}
+.tt-root .tt-primary:hover{background:#15569b}
+.tt-root .tt-primary svg{stroke-width:2.2}
+.tt-head,.tt-list{overflow-y:auto;scrollbar-width:thin;scrollbar-color:color-mix(in srgb,var(--tt-dim) 42%,transparent) transparent}
+.tt-head,.tt-list{scrollbar-gutter:stable;overscroll-behavior:contain}
+.tt-list{flex:1;min-height:0}
+.tt-root .tt-grid {
+  display:grid;grid-template-columns:108px minmax(0,1.30fr) minmax(135px,.9fr) minmax(0,1.16fr) 111px 112px;
+  gap:var(--tt-gap);align-items:center;padding:0 calc(var(--tt-pad) + 24px) 0 var(--tt-pad);width:100%;
+}
+.tt-head{background:var(--surface-2);border-bottom:1px solid var(--tt-edge);min-height:39px;flex:none}
+.tt-head button,.tt-head .tt-owner {
+  font-size:12.5px;font-weight:600;justify-content:flex-start;white-space:nowrap;
+  gap:3px;min-height:31px;color:var(--tt-dim);border-radius:6px;
+}
+.tt-head button:hover,.tt-head button[aria-pressed=true]{color:var(--tt-accent)}
+.tt-head svg.i{width:14px;height:14px}
+.tt-reverse button svg{transform:rotate(180deg)}
+.tt-head .tt-owner{position:relative;padding:0 6px;margin-left:-6px}
+.tt-owner select{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;padding:0}
+.tt-entry{position:relative;border-bottom:1px solid var(--line);background:var(--card);container:task-row / inline-size}
+.tt-entry:hover,.tt-entry:focus-within{background:color-mix(in srgb,var(--blue-l) 60%,var(--card))}
+.tt-root .tt-row{min-height:59px;text-align:left;padding-block:8px}
+.tt-root .tt-edit{position:absolute;inset:0 0 0 auto;width:36px;color:var(--tt-dim)}
+.tt-edit svg.i{width:15px;height:15px}
+.tt-root small{color:var(--tt-dim);font-size:12.5px}
+.tt-row strong{font-weight:650;line-height:1.28}
+.tt-client,.tt-work,.tt-stage,.tt-time{display:flex;flex-direction:column;min-width:0;gap:3px}
+.tt-client>*,.tt-kind span,.tt-work small,.tt-person span,.tt-owner span,.tt-stage-line>span {
+  text-overflow:ellipsis;overflow:hidden;white-space:nowrap;min-width:0;
+}
+.tt-client strong,.tt-stage-line>span {
+  display:-webkit-box;white-space:normal;overflow-wrap:anywhere;-webkit-line-clamp:2;-webkit-box-orient:vertical;
+}
+.tt-client strong{font-size:14.5px}
+.tt-entry:hover .tt-client strong{color:var(--tt-accent)}
+.tt-kind{font-size:13px;font-weight:500;line-height:18px}
+.tt-kind i{background:var(--tt-type);width:8px;height:8px;border-radius:50%;flex:none}
+.tt-work small{padding-left:15px}
+.tt-stage-line{justify-content:space-between;font-size:13.5px;font-weight:500;line-height:1.23}
+.tt-stage-line small{font-size:11.5px;flex:none}
+.tt-progress{gap:3px;margin-top:3px}
+.tt-progress i{height:4px;background:var(--tt-edge);flex:1;border-radius:4px}
+.tt-progress i.tt-done{background:var(--tt-type)}
+.tt-person{font-size:13px;font-weight:500;gap:8px}
+.tt-person i {
+  font-style:normal;display:inline-grid;place-items:center;width:26px;height:26px;border-radius:50%;
+  color:var(--tt-person);background:color-mix(in srgb,var(--tt-person) 12%,white);font-size:12px;font-weight:700;flex:none;
+}
+[data-theme=dark] .tt-person i{background:color-mix(in srgb,var(--tt-person) 45%,var(--card));color:var(--ink)}
+.tt-time{align-items:flex-start}
+.tt-time strong{font-size:14px;gap:5px}
+.tt-time strong svg.i{width:14px;height:14px;stroke-width:2}
+.tt-time small{font-size:12px}
+.tt-contract{font-size:13px;white-space:nowrap}
+.tt-contract span{display:none}
+.tt-overdue,.tt-time.tt-overdue small{color:var(--tt-red)}
+.tt-contract.tt-overdue{font-weight:650}
+.tt-soon,.tt-time.tt-soon small{color:var(--tt-amber)}
+.tt-closed{color:var(--tt-green)}
+.tt-quiet,.tt-missing{color:var(--tt-dim)}
+.tt-empty{padding:40px 12px;color:var(--tt-dim);text-align:center;grid-column:1/-1}
+.tt-empty button{color:var(--tt-accent);font-weight:600;margin-left:12px}
+.tt-groups {
+  display:grid;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));align-content:start;
+  align-items:start;background:var(--bg);gap:14px;padding:0 14px 14px;
+}
+.tt-root .tt-head.tt-group-head{display:flex;gap:18px}
+.tt-group-head .tt-owner{max-width:45%}
+.tt-group{min-width:0;display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
+.tt-group h3 {
+  display:flex;align-items:center;justify-content:space-between;margin:0;padding:10px 6px 4px;position:sticky;top:0;
+  background:var(--bg);z-index:1;
+}
+.tt-group .tt-entry{border:1px solid var(--tt-edge);border-radius:12px;overflow:hidden}
+.tt-group .tt-row{scroll-margin-top:50px}
+@container task-area (min-width:1250px) {
+  .tt-root .tt-grid{--tt-pad:20px;--tt-gap:16px;grid-template-columns:119px minmax(0,1.35fr) minmax(150px,.91fr) minmax(0,1.16fr) 130px 123px}
+  .tt-tools{--tt-pad:20px;gap:10px}
+}
+@container task-area (max-width:1070px) {
+  .tt-tools{font-size:13px;gap:6px;--tt-pad:12px}
+  .tt-status button{padding-inline:6px}
+  .tt-root .tt-grid{--tt-pad:12px;--tt-gap:9px;grid-template-columns:105px minmax(0,1.3fr) minmax(122px,.9fr) minmax(0,1.16fr) 104px 104px}
+  .tt-head button,.tt-head .tt-owner{font-size:12px}
+  .tt-root .tt-primary{padding-inline:10px}
+}
+@container task-area (max-width:975px) {
+  .tt-tools .tt-primary span{display:none}
+  .tt-tools .tt-primary{width:var(--tt-slot);padding:0}
+}
+@container task-area (max-width:890px) {
+  .tt-root .tt-grid{grid-template-columns:105px minmax(0,1.3fr) minmax(0,1fr) 102px 100px;row-gap:4px}
+  .tt-head [data-sort=workType]{display:none}
+  .tt-work{grid-column:2/4;grid-row:2;display:flex;flex-direction:row;align-items:center;gap:8px}
+  .tt-work small{padding-left:0;flex:none}
+  .tt-row :is(.tt-time,.tt-person,.tt-contract){grid-row:1/3}
+  .tt-row .tt-person{grid-column:4}
+  .tt-row .tt-contract{grid-column:5}
+  .tt-row .tt-stage{grid-column:3;grid-row:1}
+}
+@container task-area (max-width:810px) {
+  .tt-tools{display:grid;grid-template-columns:minmax(0,1fr) auto auto auto;padding:7px 10px}
+  .tt-status{grid-column:1/-1;overflow-x:auto;scrollbar-width:none}
+  .tt-search{max-width:none;width:100%}
+}
+@container task-area (max-width:680px) {
+  .tt-head button:not([data-sort=deadline]){display:none}
+  .tt-root .tt-grid.tt-head{grid-template-columns:1fr minmax(115px,40%);min-height:34px;padding-inline:10px}
+  .tt-head .tt-owner{justify-self:end;max-width:100%}
+}
+/* Те же поля остаются в строке на телефоне и при группировке по сотруднику. */
+@container task-row (max-width:670px) {
+  .tt-root .tt-grid.tt-row {
+    grid-template-columns:minmax(0,1fr) minmax(100px,32%);gap:7px 8px;padding:10px;
+  }
+  .tt-row .tt-time{grid-area:1/2;align-items:flex-end;text-align:right}
+  .tt-time strong{font-size:13px}
+  .tt-time small{font-size:11.5px}
+  .tt-row .tt-client{grid-area:1/1}
+  .tt-row .tt-person{grid-area:2/2;justify-content:flex-end;gap:5px}
+  .tt-row .tt-stage{grid-area:2/1}
+  .tt-row .tt-work{grid-area:3/1;display:flex;flex-direction:row;align-items:center;gap:6px}
+  .tt-row .tt-work small{padding:0;max-width:48%;flex-shrink:0}
+  .tt-row .tt-contract{grid-area:3/2;text-align:right;white-space:normal}
+  .tt-row .tt-contract span{display:inline}
+  .tt-work .tt-kind,.tt-row .tt-work small,.tt-row .tt-contract{font-size:11.5px}
+  .tt-entry .tt-edit{display:none}
+}
+@container task-area (max-width:495px) {
+  .tt-tools{--tt-slot:36px;padding:7px 9px}
+  .tt-status{gap:1px}
+  .tt-status button{padding:0 5px;gap:4px;font-size:12px}
+  .tt-status b{min-width:17px;font-size:11.5px;padding:1px 4px}
+  .tt-search{gap:5px;padding-inline:7px}
+  .tt-search input{font-size:16px}
+  .tt-search input::placeholder{font-size:13px}
+  .tt-groups{padding:0 8px 8px}
+}
+@container task-area (max-width:385px) {
+  .tt-tools{padding-inline:6px}
+  .tt-status button{padding-inline:2px;gap:2px;font-size:11px}
+  .tt-status b{min-width:14px;padding-inline:2px}
+}

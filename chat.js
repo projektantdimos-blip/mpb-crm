@@ -709,7 +709,7 @@
       if(!host.isConnected)return;
       var leads=values[0]||[], customer=values[1];
       var associated=new Set(customer ? customer.leads.map(l=>l.row) : []);
-      var active=leads.filter(l=>!["Выиграно","Отказ","Оплачено","Отложено"].includes(l.status));
+      var active=leads.filter(l=>!["Выиграно","Отказ","Частично оплачено","Оплачено","Отложено"].includes(l.status));
       var relevant=active.filter(l=>associated.has(l.row));
       host.innerHTML='<h6>Следующее действие</h6><form class="chat-next"><label>Заявка в реестре КП<select required></select></label>'
         +'<label data-new hidden>Заказчик<input type="text"></label><label>Что сделать<textarea rows="2" required placeholder="Например, уточнить решение по КП"></textarea></label>'

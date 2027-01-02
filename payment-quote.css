@@ -1,0 +1,22 @@
+/* Реестр оплат */
+#pay-app .pay-review > td:first-child {box-shadow:inset 3px 0 0 #e7a24a}
+#pay-app .pay-results {min-width:190px;max-width:320px}
+#pay-app .pay-results a {font-weight:650;line-height:1.35}
+#pay-app .pay-st.review {background:color-mix(in srgb,#ed9a2c 18%,var(--card));color:var(--ink)}
+#pay-app .pay-p b {color:var(--ink);margin-bottom:5px}
+#pay-app .pay-t .pay-p {line-height:1.42}
+#fxSuggestions {margin:14px 0}
+#fxSuggestions p {font-size:.87rem;margin:6px 0;color:var(--muted)}
+#fxSuggestions > div {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(250px,100%),1fr));gap:8px}
+#fxSuggestions button {font:inherit;text-align:left;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:11px;padding:12px;cursor:pointer;white-space:normal;overflow-wrap:anywhere;line-height:1.5}
+#fxSuggestions button[aria-pressed=true] {border-color:var(--blue);box-shadow:inset 0 0 0 1px var(--blue);background:var(--blue-l)}
+#fxSuggestions button[aria-pressed=true] b:before {content:"✓  ";color:var(--blue)}
+#fxSuggestions button:hover {border-color:var(--blue)}
+#fxSuggestions strong {font-weight:600}
+#fxSuggestions button strong {color:var(--bad);font-size:.82rem}
+@media(max-width:760px){
+  #pay-app .pay-t .pay-results {max-width:none;min-width:0}
+  #pay-app .pay-review > td:first-child {box-shadow:none}
+  #pay-app .pay-t tr.pay-review {border-left:3px solid #e7a24a}
+  #payInline .x-seg button {white-space:normal}
+}

@@ -119,5 +119,17 @@ window.DealDesk = (() => {
     if(x.state==="ignored"&&!confirm("Вернуть счёт в работу?"))return;
     editor(x,()=>{let h=document.getElementById("threadDeliveries");if(h&&h.dataset.id===thread.id){h.mode="waiting";if(h.parentElement.open)return supplies(h,null,thread);h.parentElement.open=true}})
   }
-  return {supplies,fromChat,available}
+  async function taskSummaries(){
+    const result=new Map();
+    for(const x of await list()){
+      if(!x.task || x.orphan || !["waiting","received"].includes(x.state))continue;
+      const summary=result.get(x.task)||{waiting:0,late:0,received:0,last:""};
+      summary[x.state]++;
+      if(late(x))summary.late++;
+      if(x.state==="waiting" && x.due>summary.last)summary.last=x.due;
+      result.set(x.task,summary);
+    }
+    return result;
+  }
+  return {supplies,fromChat,available,taskSummaries}
 })();

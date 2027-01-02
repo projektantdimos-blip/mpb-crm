@@ -331,7 +331,7 @@ textarea{resize:vertical;min-height:64px}
 @media(max-width:800px){#kpreg-app .kp-work{grid-template-columns:1fr}.kp-queue{max-height:210px;overflow:auto}}
 </style>
 <link rel="stylesheet" href="theme-v2.css?v=tasks20261231b">
-<script src="task-request.js?v=20261205"></script>
+<script src="task-request.js?v=20270102mpb1"></script>
 <script>try{var __t=localStorage.getItem("mpb_theme");if(__t)document.documentElement.setAttribute("data-theme",__t)}catch(e){}</script>
 <link rel="stylesheet" href="sidebar.css?v=tasks20261231b">
 </head>
@@ -391,15 +391,16 @@ body.calculating #subnavM:empty{display:none}
 </div></div>
 <nav class="bottomnav" id="bottomnav" aria-label="Быстрый доступ"></nav>
 <dialog id="sbDrawer" aria-label="Меню CRM"></dialog>
+<link rel="stylesheet" href="task-table.css?v=20270102mpb1">
+<link rel="stylesheet" href="task-card.css?v=20270102mpb1">
+<script src="task-card.js?v=20270102mpb1"></script>
+<script src="task-table.js?v=20270102mpb1"></script>
 <script src="sidebar.js?v=my20261231c"></script>
 <script>
 var STAGES = JSON.parse('[{"name":"Договор Подписать","who":"Алексей"},{"name":"Собрать данные","who":"Алексей"},{"name":"Обследовать","who":"Алексей"},{"name":"Расчет","who":"Дмитрий"},{"name":"Проектирование","who":"Дмитрий"},{"name":"Проверка расчета","who":"Дмитрий"},{"name":"Закупка оборудования","who":"Дмитрий"},{"name":"Забрать оборудование и доставить на объект","who":"Алексей"},{"name":"Запустить монтаж","who":"Алексей"},{"name":"Сбор данных для исполнительной документации","who":"Алексей"},{"name":"Разработать исполняк","who":"Дмитрий"},{"name":"Печать документов","who":"Алексей"},{"name":"Сдача работ","who":"Алексей"},{"name":"Работа сдана","who":"Игорь"}]');
 var PERSON_COLOR = {"Алексей":"var(--blue)","Максим":"var(--orange)","Дмитрий":"var(--ok)","Игорь":"var(--warn)"};
 var ALL_PEOPLE = Array.from(new Set(STAGES.map(function(s){ return s.who; })));
 
-
-var cache = { tasks: [] };
-var listFilter = { person: "Все", q: "", view: "list", kpi: "" };
 
 var ICONS={
   smile:'<circle cx="12" cy="12" r="9"/><path d="M8 14s1.5 2 4 2 4-2 4-2M9 9h.01M15 9h.01"/>',
@@ -453,36 +454,9 @@ function wtColor(w){
   if (/[^а-яё]то[^а-яё]|обслуж/.test(s)) return "var(--t-to)";
   return "var(--t-other)";
 }
-function kpiHtml(cls, ic, v, l, icc, k){
-  var on = k && listFilter.kpi === k;
-  return '<div class="kpi '+(cls||"")+(k?" click":"")+(on?" on":"")+'"'+(k?' data-k="'+k+'" role="button" tabindex="0" title="Показать только эти задачи (повторное нажатие — сбросить)"':"")+'><div class="ic '+(icc||"")+'">'+icon(ic)+'</div><div class="v">'+v+'</div><div class="l">'+l+'</div></div>';
-}
-function tasksKpis(all){
-  var open = all.filter(function(t){ return !t.closed; });
-  var soon = open.filter(function(t){ return deadlineStatus(t.deadline)==="soon"; }).length;
-  var over = open.filter(function(t){ return deadlineStatus(t.deadline)==="overdue"; }).length;
-  return '<div class="kpis">'
-    + kpiHtml("hero","layers",open.length,"Задач в работе",null,"open")
-    + kpiHtml("","clock",soon,"Дедлайн в ближайшие 2 дня","c-warn","soon")
-    + kpiHtml("","alert",over,"Просрочено","c-bad","over")
-    + kpiHtml("","check",all.length-open.length,"Закрыто","c-ok","closed")
-    + '</div>';
-}
-function taskCardHtml(t){
-  var dstat = deadlineStatus(t.deadline);
-  var pc = PERSON_COLOR[t.responsible] || '#888';
-  var idx = stageIndex(t.stage, t.workType), n = stagesFor(t.workType).length, segs = "";
-  for (var i = 0; i < n; i++) segs += '<i class="'+(i<idx?"d":i===idx?"c":"")+'"></i>';
-  return '<div class="task-card" data-row="'+t.row+'" style="--tc:'+wtColor(t.workType)+'">'
-    + '<div class="row1"><div class="cust">'+esc(t.customer||"(без названия)")+(t.closed?' <span class="badge closed">Закрыто</span>':'')+'</div><div class="worktype">'+esc(t.workType)+'</div></div>'
-    + '<div class="addr">'+esc(t.address)+'</div>'
-    + '<div class="prog"><div class="segs">'+segs+'</div><div class="lab"><b>'+esc(t.stage)+'</b><span>'+(idx+1)+' / '+n+'</span></div></div>'
-    + '<div class="meta">Договор '+esc(t.contractNo)+' · начало '+fmtDate(t.startDate)+' · срок по договору '+fmtDate(t.dueDate)+'</div>'
-    + '<div class="badges">'
-    +   (t.responsible ? '<span class="badge person" style="background:'+pc+'">'+esc(t.responsible)+'</span>' : '')
-    +   '<span class="badge deadline '+dstat+'">Дедлайн этапа: '+fmtDate(t.deadline)+'</span>'
-    + '</div>'
-    + '</div>';
+/* Общие показатели раздела «Сводка» (extras.js). */
+function kpiHtml(cls, ic, v, l, icc){
+  return '<div class="kpi '+(cls||"")+'"><div class="ic '+(icc||"")+'">'+icon(ic)+'</div><div class="v">'+v+'</div><div class="l">'+l+'</div></div>';
 }
 function esc(s){
   if(s==null) s="";
@@ -559,21 +533,29 @@ function sheetCall(fn, args){
     .then(function(j){ if (!j || !j.ok) throw sheetError((j && j.error) || "Ошибка сервера"); return j.data; });
 }
 
+var taskRouteVersion = 0;
 function tasksRouter(){
-  var h = location.hash;
-  if(h.indexOf("#/task/")===0){
-    var row = +h.slice(7);
-    renderDetailLoading(true);
-    callServer("api_getTask", row).then(function(t){
-      if (!t) { showError("Задача не найдена — возможно, её удалили"); return; }
-      renderDetail(t, false);
-      if (taskSavedFlash) { taskSavedFlash = false; flashTaskSaved(); }
-    }).catch(showError);
-    return;
-  }
-  if(h==="#/new"){ renderDetail(null, true); return; }
-  renderListLoading();
-  callServer("api_listTasks").then(function(tasks){ cache.tasks = tasks; renderList(); }).catch(showError);
+  var h = location.hash, version = ++taskRouteVersion;
+  function current(){ return version === taskRouteVersion && location.hash === h; }
+  function failed(error){ if(current()) showError(error); }
+  var app = document.getElementById("tasks-app");
+  MPBTaskTable.leave();
+  if(h==="#/new"){ renderNewTask(); return; }
+  const row = h.startsWith("#/task/") ? Number(h.slice(7)) : null;
+  app.innerHTML = '<div class="loading" role="status">Загружаю задачи…</div>';
+  // При прямом входе дожидаемся обработчиков журнала и этапов из crm.js и stages.js.
+  storageReady().then(function(){
+    if (!current()) return;
+    return callServer("api_listTasks").then(async function(tasks){
+      if(!current())return;
+      // Архивные задачи открываются по прямой ссылке, но в общий список не попадают.
+      const selected=row===null ? null : tasks.find(t=>t.row===row) || await callServer("api_getTask",row);
+      if(!current())return;
+      if(row!==null && !selected){ showError("Задача не найдена — возможно, её удалили"); return; }
+      MPBTaskTable.mount(app,tasks,selected,taskSavedFlash);
+      taskSavedFlash=false;
+    });
+  }).catch(failed);
 }
 function showError(msg){
   document.getElementById("tasks-app").innerHTML =
@@ -581,139 +563,13 @@ function showError(msg){
     '<button class="ghost" onclick="location.hash=\'#/\'; tasksRouter();">← К списку</button></div>';
 }
 
-function header(showBack){
-  return '<header class="top">'
-    + '<div class="brand">'
-    +   '<div><h1>Задачи</h1><p>Договоры в работе — от подписания до сдачи работ</p></div>'
-    + '</div>'
-    + (showBack
-        ? '<button class="backlink" onclick="location.hash=\'#/\'; tasksRouter();">← К списку задач</button>'
-        : '<button class="refresh" onclick="tasksRouter()">⟳ Обновить</button>')
-    + '</header>';
+function taskDetailHeader(){
+  return '<header class="top"><div class="brand"><div><h1>Задачи</h1><p>Договоры в работе — от подписания до сдачи работ</p></div></div><a class="backlink" href="#/">← К списку задач</a></header>';
 }
-
-function renderListLoading(){
-  document.getElementById("tasks-app").innerHTML = header(false) + '<div class="wrap"><div class="loading">Загружаю задачи из таблицы…</div></div>';
-}
-function renderDetailLoading(){
-  document.getElementById("tasks-app").innerHTML = header(true) + '<div class="wrap"><div class="loading">Загружаю задачу…</div></div>';
-}
-
-function renderList(){
+var taskSavedFlash = false;
+function renderNewTask(){
   var app = document.getElementById("tasks-app");
-  var tasks = cache.tasks.filter(function(t){
-    if(listFilter.person!=="Все" && t.responsible!==listFilter.person) return false;
-    if(listFilter.kpi){
-      var ds = deadlineStatus(t.deadline);
-      if(listFilter.kpi==="open" && t.closed) return false;
-      if(listFilter.kpi==="closed" && !t.closed) return false;
-      if(listFilter.kpi==="soon" && (t.closed || ds!=="soon")) return false;
-      if(listFilter.kpi==="over" && (t.closed || ds!=="overdue")) return false;
-    }
-    if(listFilter.q){
-      var q = listFilter.q.toLowerCase();
-      var hay = (t.customer+" "+t.address+" "+t.contractNo).toLowerCase();
-      if(hay.indexOf(q)===-1) return false;
-    }
-    return true;
-  });
-
-  var counts = {};
-  ALL_PEOPLE.forEach(function(p){ counts[p]=0; });
-  cache.tasks.forEach(function(t){ if(t.responsible) counts[t.responsible]=(counts[t.responsible]||0)+1; });
-  var chips = ALL_PEOPLE.map(function(p){
-    return '<span class="chip"><span class="dot" style="background:'+(PERSON_COLOR[p]||'#999')+'"></span>'+esc(p)+': '+(counts[p]||0)+' задач.</span>';
-  }).join("");
-
-  var tabs = ["Все"].concat(ALL_PEOPLE).map(function(p){
-    return '<button class="tab '+(listFilter.person===p?"active":"")+'" data-person="'+esc(p)+'">'+esc(p)+'</button>';
-  }).join("");
-
-  var viewToggle = '<div class="viewtoggle">'
-    + '<button data-view="list" class="'+(listFilter.view==="list"?"active":"")+'">'+icon("list")+' Список</button>'
-    + '<button data-view="board" class="'+(listFilter.view==="board"?"active":"")+'">'+icon("users")+' По исполнителям</button>'
-    + '</div>';
-
-  var bodyHtml;
-  if (listFilter.view === "board") {
-    bodyHtml = boardHtml(tasks);
-  } else {
-    var cards = tasks.map(taskCardHtml).join("");
-    if(!cards) cards = '<div class="empty">Ничего не найдено под текущий фильтр.</div>';
-    bodyHtml = '<div class="list">'+cards+'</div>';
-  }
-
-  app.innerHTML = header(false)
-    + '<div class="wrap">'
-    +   tasksKpis(cache.tasks)
-    +   '<div class="summary-row">'+chips+'</div>'
-    +   '<div class="toolbar">'
-    +     '<div class="tabs">'+(listFilter.view==="board"?"":tabs)+'</div>'
-    +     '<input type="text" id="q" name="task-filter-q" autocomplete="off" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore="true" data-bwignore="true" data-form-type="other" placeholder="Поиск по заказчику, адресу, номеру договора…" value="'+esc(listFilter.q)+'">'
-    +     viewToggle
-    +     '<button class="primary" id="newBtn">+ Задача по объекту</button>'
-    +   '</div>'
-    +   bodyHtml
-    + '</div>';
-
-  Array.prototype.forEach.call(document.querySelectorAll("#tasks-app .kpi[data-k]"), function(k){
-    var go = function(){ listFilter.kpi = (listFilter.kpi === k.dataset.k) ? "" : k.dataset.k; renderList(); };
-    k.onclick = go; k.onkeydown = function(e){ if(e.key==="Enter"||e.key===" "){ e.preventDefault(); go(); } };
-  });
-  var cardEls = document.querySelectorAll(".task-card");
-  for(var i=0;i<cardEls.length;i++){
-    (function(el){ el.onclick = function(){ location.hash = "#/task/"+el.dataset.row; }; })(cardEls[i]);
-  }
-  var tabEls = document.querySelectorAll(".tab");
-  for(var j=0;j<tabEls.length;j++){
-    (function(el){ el.onclick = function(){ listFilter.person = el.dataset.person; renderList(); }; })(tabEls[j]);
-  }
-  document.getElementById("q").oninput = function(e){
-    var pos = e.target.selectionStart;
-    listFilter.q = e.target.value;
-    renderList();
-    var qi = document.getElementById("q");
-    if(qi){ qi.focus(); try { qi.setSelectionRange(pos, pos); } catch(err){} }
-  };
-  document.getElementById("newBtn").onclick = function(){ location.hash = "#/new"; };
-  var viewEls = document.querySelectorAll(".viewtoggle button");
-  for(var k=0;k<viewEls.length;k++){
-    (function(el){ el.onclick = function(){ listFilter.view = el.dataset.view; renderList(); }; })(viewEls[k]);
-  }
-}
-
-function boardHtml(tasks){
-  var groups = {};
-  ALL_PEOPLE.forEach(function(p){ groups[p] = []; });
-  var noOne = [];
-  tasks.forEach(function(t){
-    if (t.responsible && groups[t.responsible]) groups[t.responsible].push(t);
-    else noOne.push(t);
-  });
-  var cols = ALL_PEOPLE.map(function(p){
-    var list = groups[p];
-    var body = list.length ? list.map(taskCardHtml).join("") : '<div class="empty2">Нет задач</div>';
-    return '<div class="board-col">'
-      + '<h3><span class="ava" style="background:'+(PERSON_COLOR[p]||'#888')+'">'+esc(p).charAt(0)+'</span>'+esc(p)+'<span class="cnt">'+list.length+'</span></h3>'
-      + '<div class="list">'+body+'</div>'
-      + '</div>';
-  }).join("");
-  if (noOne.length){
-    cols += '<div class="board-col"><h3><span class="dot" style="background:#999"></span>Без ответственного<span class="cnt">'+noOne.length+'</span></h3>'
-      + '<div class="list">'+noOne.map(taskCardHtml).join("")+'</div></div>';
-  }
-  return '<div class="board">'+cols+'</div>';
-}
-
-var taskSavedFlash = false;                                 // показать «Сохранено» после перехода к только что созданной задаче
-function flashTaskSaved(){
-  var n = document.getElementById("notice"); if (!n) return;
-  n.innerHTML = '<div class="notice">✓ Сохранено</div>';
-  clearTimeout(flashTaskSaved.h); flashTaskSaved.h = setTimeout(function(){ if (n.isConnected) n.innerHTML = ""; }, 4000);
-}
-function renderDetail(task, isNew){
-  var app = document.getElementById("tasks-app");
-  var t = task || {row:null, customer:"", address:"", contractNo:"", workType:"", startDate:todayISO(), dueDate:"", stage:stagesFor("")[0].name, deadline:"", comment:"", siteContact:"", siteContactPhone:"", manager:"", closed:false};
+  var t = {customer:"", address:"", contractNo:"", workType:"", startDate:todayISO(), dueDate:"", stage:stagesFor("")[0].name, deadline:"", comment:"", siteContact:"", siteContactPhone:"", manager:"", closed:false};
   /* этапы, шаги и ответственный для вида работ wt и текущего этапа stage */
   function stageBlocks(wt, stage){
     var st = stagesFor(wt), idx = -1, i;
@@ -730,13 +586,12 @@ function renderDetail(task, isNew){
   var sb = stageBlocks(t.workType, t.stage);
 
 
-  var title = isNew ? "Новая задача" : ("Задача: "+esc(t.customer||"(без названия)"));
+  var title = "Новая задача";
   var respName = sb.who;
 
-  app.innerHTML = header(true)
+  app.innerHTML = taskDetailHeader()
     + '<div class="wrap"><div class="card">'
     +   '<h2>'+title+'</h2>'
-    +   (isNew ? "" : '<button type="button" class="ghost" data-calc-task="'+Number(t.row)+'" onclick="mpbCalculations(\'task:\'+this.dataset.calcTask)">'+icon("calc")+' Рассчет стоимости</button>')
     +   '<div class="stepper">'+sb.steps+'</div>'
     +   '<div class="field"><span class="lbl">Этап</span><select id="f_stage">'+sb.opts+'</select></div>'
     +   '<div class="resp-readout"><span class="lbl" style="margin:0">Текущий ответственный:</span> <span class="badge person" id="respBadge" style="background:'+(PERSON_COLOR[respName]||'#888')+'">'+esc(respName)+'</span></div>'
@@ -747,46 +602,35 @@ function renderDetail(task, isNew){
     +   '<label class="field"><span class="lbl">Адрес объекта</span><input type="text" id="f_address" value="'+esc(t.address)+'"></label>'
     +   '<div class="row2">'
     +     '<label class="field"><span class="lbl">Номер договора</span><input type="text" id="f_contractNo" value="'+esc(t.contractNo)+'"></label>'
-    +     '<label class="field"><span class="lbl">Ответственный за заказчика</span><input type="text" id="f_manager" value="'+esc(t.manager)+'"></label>'
+    +     '<label class="field"><span class="lbl">Сумма задачи, ₽</span><input type="text" inputmode="decimal" id="f_taskAmount" placeholder="По договору, включая аванс"></label>'
     +   '</div>'
+    +   '<label class="mpb-postpay"><input type="checkbox" id="f_postpay">Постоплата <small>после сдачи работ</small></label>'
     +   '<div class="row2">'
     +     '<label class="field"><span class="lbl">Дата начала по договору</span><input type="date" id="f_startDate" value="'+esc(t.startDate)+'"></label>'
     +     '<label class="field"><span class="lbl">Крайний срок по договору</span><input type="date" id="f_dueDate" value="'+esc(t.dueDate)+'"></label>'
     +   '</div>'
-    +   '<label class="field"><span class="lbl">Дедлайн по текущему этапу</span><input type="date" id="f_deadline" value="'+esc(t.deadline)+'"><span id="dlHint" style="display:block;margin-top:5px;font-size:.8rem;color:var(--muted)"></span></label>'
     +   '<div class="row2">'
-    +     '<label class="field"><span class="lbl">Ответственное лицо на объекте</span><input type="text" id="f_siteContact" value="'+esc(t.siteContact)+'"></label>'
+    +     '<label class="field"><span class="lbl">Дедлайн по текущему этапу</span><input type="date" id="f_deadline" value="'+esc(t.deadline)+'"><span id="dlHint" style="display:block;margin-top:5px;font-size:.8rem;color:var(--muted)"></span></label>'
+    +     '<label class="field"><span class="lbl">Ответственный за заказчика</span><input type="text" id="f_manager" value="'+esc(t.manager)+'"></label>'
+    +   '</div>'
+    +   '<div class="row2">'
+    +     '<label class="field"><span class="lbl">ФИО на объекте</span><input type="text" id="f_siteContact" value="'+esc(t.siteContact)+'"></label>'
     +     '<label class="field"><span class="lbl">Телефон ответственного на объекте</span><input type="tel" id="f_siteContactPhone" value="'+esc(t.siteContactPhone)+'"></label>'
     +   '</div>'
     +   '<label class="field"><span class="lbl">Комментарий</span><textarea id="f_comment" rows="8">'+esc(t.comment)+'</textarea></label>'
     +   '<label class="closed-row"><input type="checkbox" id="f_closed" '+(t.closed?"checked":"")+'> Закрыто (при этапе «Работа сдана» уйдёт в архив)</label>'
     +   '<div id="notice"></div>'
     +   '<div class="actions">'
-    +     '<button class="primary" id="saveBtn">'+(isNew?"Создать задачу":"Сохранить изменения")+'</button>'
-    +     (isNew ? "" : '<button class="danger" id="delBtn">Удалить задачу</button>')
-    +     (isNew ? "" : '<button class="ghost" type="button" data-remind="'+t.row+'" data-cust="'+esc(t.customer)+'" onclick="if(window.MPBX)MPBX.remindTask(+this.dataset.remind,this.dataset.cust)">'+icon("bell")+' Напомнить</button>')
-    +     (isNew ? "" : '<button class="ghost" type="button" data-row="'+t.row+'" data-cust="'+esc(t.customer)+'" onclick="if(window.MPBT)MPBT.openTaskRoom(+this.dataset.row,this.dataset.cust)">'+icon("chat")+' Обсуждение</button>')
-    +     '<button class="ghost" type="button" onclick="location.hash=\'#/\'; tasksRouter();">Отмена</button>'
+    +     '<button class="primary" id="saveBtn">Создать задачу</button>'
+    +     '<button class="ghost" type="button" onclick="location.hash=\'#/\';">Отмена</button>'
     +   '</div>'
     + '</div></div>';
 
-  if(!isNew){
-    const deliveries=document.createElement('section');
-    deliveries.className="card";deliveries.id="taskDeliveries";
-    app.querySelector(".stepper").after(deliveries);
-    deliveries.hidden=true;
-    DealDesk.available().then(ok=>{
-      if(!deliveries.isConnected)return;
-      if(!ok)return deliveries.remove();
-      deliveries.hidden=false;
-      DealDesk.supplies(deliveries,t);
-    });
-  }
   /* вид работы или этап изменились: пересобираем набор этапов, шаги, ответственного и подсказку по сроку */
-  function refreshStages(workTypeChanged){
+  function refreshStages(){
     var wt = document.getElementById("f_workType").value, sel = document.getElementById("f_stage"), cur = sel.value;
     var st = stagesFor(wt), known = st.some(function(s){ return s.name===cur; });
-    if(!known && (isNew || workTypeChanged === true)) cur = st[0].name;
+    if(!known) cur = st[0].name;
     var b = stageBlocks(wt, cur);
     sel.innerHTML = b.opts; sel.value = cur;
     document.querySelector(".stepper").innerHTML = b.steps;
@@ -805,7 +649,7 @@ function renderDetail(task, isNew){
     var defaultName = pools ? pools.poolFor("").name : names[0];
     names=names.filter(function(n){return n!=="Стандартный";});
     if(!names.includes(defaultName))defaultName="";
-    var value = chosen ? workType.value : isNew ? defaultName : (t.workType || "");
+    var value = chosen ? workType.value : defaultName;
     workType.replaceChildren();
     if (names.indexOf(value) < 0) {
       var legacy = new Option(value ? value + " (ранее сохранено)" : "Выберите вид работы", value);
@@ -817,7 +661,7 @@ function renderDetail(task, isNew){
     window.mountTaskRequest(document.getElementById("taskRequest"),value);
     refreshStages();
   }
-  workType.onchange = function(){chosen = true;refreshStages(true);window.mountTaskRequest(document.getElementById("taskRequest"),workType.value);};
+  workType.onchange = function(){chosen = true;refreshStages();window.mountTaskRequest(document.getElementById("taskRequest"),workType.value);};
   workType.addEventListener("stage-pools-ready",fillWorkTypes);
   fillWorkTypes();
 
@@ -827,12 +671,14 @@ function renderDetail(task, isNew){
   }
 
   document.getElementById("saveBtn").onclick = function(){
-    if(isNew && !workType.value){workType.focus();window.alert("Выберите вид работы");return;}
+    if(!workType.value){workType.focus();window.alert("Выберите вид работы");return;}
     var data = {
       customer: document.getElementById("f_customer").value.trim(),
       workType: document.getElementById("f_workType").value.trim(),
       address: document.getElementById("f_address").value.trim(),
       contractNo: document.getElementById("f_contractNo").value.trim(),
+      taskAmount: document.getElementById("f_taskAmount").value.trim(),
+      postpay: document.getElementById("f_postpay").checked,
       manager: document.getElementById("f_manager").value.trim(),
       startDate: document.getElementById("f_startDate").value,
       dueDate: document.getElementById("f_dueDate").value,
@@ -844,20 +690,14 @@ function renderDetail(task, isNew){
       closed: document.getElementById("f_closed").checked
     };
     setBusy(true, "Сохраняю…");
-    var p = isNew ? callServer("api_createTask", data) : callServer("api_saveTask", t.row, data);
-    p.then(function(res){                                    // остаёмся в задаче: новая — открывается, изменённая — перечитывается
-      var row = isNew ? (res && res.row) : t.row;
-      if (!row) { location.hash = "#/"; return; }             // таблица не вернула номер — как раньше, к списку
-      if (isNew) { taskSavedFlash = true; location.hash = "#/task/" + row; return; }
-      var y = window.scrollY;
-      return callServer("api_getTask", row).then(function(fresh){ return fresh; }, function(){ return null; })   // сохранилось; не перечиталось — покажем то, что ввели
-        .then(function(fresh){
-          renderDetail(fresh || Object.assign({}, t, data), false);
-          window.scrollTo(0, y);
-          flashTaskSaved();
-        });
+    const formVersion = taskRouteVersion;
+    callServer("api_createTask",data).then(function(res){
+      if (formVersion !== taskRouteVersion) return;
+      taskSavedFlash=!!res?.row;
+      location.hash=res?.row ? "#/task/"+res.row : "#/all-tasks";
     }).catch(function(msg){   // форму не трогаем — введённое остаётся, можно нажать ещё раз
-      setBusy(false, isNew?"Создать задачу":"Сохранить изменения");
+      if (formVersion !== taskRouteVersion) return;
+      setBusy(false, "Создать задачу");
       var n = document.getElementById("notice");
       var bad = /проверка данных/.test(String(msg)) && data.stage ? 'Таблица не принимает этап «' + data.stage + '». ' : '';
       n.innerHTML = '<div class="err">Не сохранено. ' + esc(bad) + esc(msg) + '. Данные в форме остались — исправьте и нажмите кнопку ещё раз.</div>';
@@ -865,12 +705,6 @@ function renderDetail(task, isNew){
     });
   };
 
-  if(!isNew){
-    document.getElementById("delBtn").onclick = function(){
-      if(!confirm('Удалить задачу «'+t.customer+'»? Это действие необратимо.')) return;
-      callServer("api_deleteTask", t.row).then(function(){ location.hash = "#/"; }).catch(showError);
-    };
-  }
 }
 
 function sectionForHash(h){
@@ -1052,6 +886,7 @@ function globalRouter(){
   if (isEngineer() && !ENGINEER_SECTIONS[sectionForHash(location.hash)]) { location.replace("#/to"); return; }
   renderTopNav();
   var sec = sectionForHash(location.hash);
+  if (sec !== "tasks") { ++taskRouteVersion; MPBTaskTable.leave(); }
   document.getElementById("tasks-app").style.display = (sec === "tasks") ? "block" : "none";
   document.getElementById("kpreg-app").style.display = (sec === "kpreg") ? "block" : "none";
   document.getElementById("kpc-app").style.display = (sec === "kpc") ? "block" : "none";
@@ -1130,15 +965,15 @@ globalRouter();
 #kpreg-app .kp-flow [role=status]{color:var(--blue)}
 </style>
 <link rel="stylesheet" href="deal-desk.css?v=20261220sale">
-<script src="deal-desk.js?v=20261220"></script>
-<script src="deal-board.js?v=20261220simple"></script>
+<script src="deal-desk.js?v=20270102mpb1"></script>
+<script src="deal-board.js?v=20270102mpb1"></script>
 <script src="pipeline.js?v=20261220simple"></script>
 <script>
 (function(){
 
 var STATUSES = [
   ["Новое обращение","Нет"], ["КП отправлено","Нет"], ["Переговоры","Нет"],
-  ["Согласование условий","Нет"], ["Отложено","Да"], ["Выиграно","Да"], ["Оплачено","Да"], ["Отказ","Да"]
+  ["Согласование условий","Нет"], ["Отложено","Да"], ["Выиграно","Да"], ["Частично оплачено","Да"], ["Оплачено","Да"], ["Отказ","Да"]
 ];
 var STATUS_ARCHIVAL = {};
 STATUSES.forEach(function(s){ STATUS_ARCHIVAL[s[0]] = s[1] === "Да"; });
@@ -1154,6 +989,21 @@ function daysBetween(iso1, iso2){ return Math.floor((new Date(iso2) - new Date(i
 
 var cache = { leads: [] };
 window.invalidateKpRegistry=function(){cache.leads=[];};
+document.addEventListener("DOMContentLoaded",()=>window.MPBC?.on("data",async()=>{
+  const visible=()=>document.getElementById("dealBoard") && !document.querySelector("#kp-work-detail") &&
+    ["#/kpreg/","#/kpreg"].includes(location.hash);
+  if(!visible())return;
+  try{
+    const list=await callServer("api_kpregList");
+    if(!visible())return;
+    if(list.some(x=>{const old=cache.leads.find(l=>l.row===x.row);
+      return !old||old.status!==x.status||old.postpay!==x.postpay||old.paymentBasis!==x.paymentBasis||old.paymentMissingAmount!==x.paymentMissingAmount;
+    })){
+      cache.leads=list;
+      paintBoard();
+    }
+  }catch{}
+}));
 
 function computeLead(l){
   var base = l.lastContact || l.date;
@@ -1164,7 +1014,8 @@ function computeLead(l){
   return { days: days, archived: archived, overdue: overdue };
 }
 function statusClass(status){
-  if (status === "Выиграно") return "st-won";
+  if (status === "Выиграно" || status === "Оплачено") return "st-won";
+  if (status === "Частично оплачено") return "st-hold";
   if (status === "Отказ") return "st-lost";
   if (status === "Отложено") return "st-hold";
   return "st-active";
@@ -1286,14 +1137,16 @@ function mountSale(panel,lead,readForm,flowRequest){
       area.innerHTML='<a class="dd-link" href="#/task/'+Number(flow.task)+'">Открыть задачу № '+Number(flow.task)+' →</a>';
       return;
     }
-    if(STATUS_ARCHIVAL[lead.status])return;
+    if(STATUS_ARCHIVAL[lead.status]&&!["Частично оплачено","Оплачено"].includes(lead.status))return;
     area.innerHTML='<button class="primary" type="button" data-sold>Продано · создать задачу</button>';
     const start=area.firstChild;
     start.onclick=()=>{
       const f=document.createElement("form");
       const names=window.MPBS?.poolNames()||[];
       f.innerHTML='<label>Вид работы<select required name="workType">'+(names.length===1?'':'<option value="">Выберите вид работы</option>')+names.map(n=>'<option>'+esc(n)+'</option>').join("")+'</select></label>'+
-        '<small>Сохраним данные заказчика и комментарий. КП перейдёт в архив со статусом «Выиграно». Оплата и сдача работ останутся открытыми.</small>'+
+        '<label>Срок выполнения<input type="date" name="due" min="'+todayISO()+'"></label>'+
+        '<label>Номер договора<input name="contract" value="'+esc(flow.contractNo||"")+'" placeholder="Если известен"></label>'+
+        '<small>Сумма КП, условие оплаты и поступления перейдут в задачу. После создания задачи КП будет в архиве.</small>'+
         '<div class="dd-row"><button type="submit" class="primary">Создать задачу</button><button type="button" class="ghost">Отмена</button></div><div role="status"></div>';
       start.hidden=true;area.appendChild(f);
       const cancel=f.querySelector(".ghost"),submit=f.querySelector(".primary");
@@ -1304,10 +1157,10 @@ function mountSale(panel,lead,readForm,flowRequest){
         const edits=readForm();
         if(!edits.customer){f.lastChild.textContent="Укажите заказчика в данных заявки.";return}
         const original={};
-        for(const key of ["customer","object","contact","phoneEmail","owner","essence","amount","comment","funnel"])original[key]=lead[key];
+        for(const key of ["customer","object","contact","phoneEmail","owner","essence","amount","comment","funnel","postpay"])original[key]=lead[key];
         submit.disabled=cancel.disabled=true;
         try{
-          const result=await MPBC.call(endpoint,{body:{action:"sell",expected:flow.stage,work_type:f.elements.workType.value,original,edits}});
+          const result=await MPBC.call(endpoint,{body:{action:"sell",expected:flow.stage,work_type:f.elements.workType.value,due_date:f.elements.due.value,contract_no:f.elements.contract.value.trim(),original,edits}});
           Object.assign(lead,result.lead);
           if(window.MPBK)MPBK.invalidate();
           if(!area.isConnected)return;
@@ -1385,10 +1238,14 @@ function renderDetail(lead, isNew, panel, draft){
     object:"", essence:"", amount:0, status:STATUS_NAMES[0], lastContact:"", owner:"", comment:"" };
 
   if(isNew&&draft)Object.assign(l,draft);
+  const terms='<label class="mpb-postpay"><input type="checkbox" id="k_postpay" '+(l.postpay?'checked':'')+'>Постоплата <small>после сдачи работ</small></label>';
   var contact = '<div class="card kp-contact"><div class="kp-passport"><h2>'+esc(l.customer)+'</h2><strong>'+esc(l.contact || "Контактное лицо не указано")+'</strong><span>'+esc(l.phoneEmail || "Телефон или почта не указаны")+'</span><span>'+esc(l.object)+'</span></div></div>';
   app.innerHTML = (panel ? contact : header(true)) + '<div class="'+(panel ? '' : 'wrap2')+'"><div class="card">'
     + '<h2>Следующее действие</h2><div class="row2"><label class="field"><span class="lbl">Что сделать</span><input type="text" id="k_nextAction" value="'+esc(l.nextAction || "")+'"></label><label class="field"><span class="lbl">Срок</span><input type="date" id="k_nextActionDate" value="'+esc(l.nextActionDate || "")+'"></label></div>'
     + '<label class="field"><span class="lbl">Комментарий</span><textarea id="k_comment">'+esc(l.comment)+'</textarea></label>'
+    + (panel ? terms : "")
+    + (l.paymentBasis?'<p>Для проверки оплаты взята сумма задачи '+Number(l.paymentBasis).toLocaleString("ru-RU")+' ₽</p>':'')
+    + (l.paymentMissingAmount?'<p class="c-warn">Есть поступление. Укажите сумму для проверки полной оплаты.</p>':'')
     + (panel ? '<details><summary>Изменить данные заявки и контакты</summary>' : '')
     + '<h2>' + (isNew ? "Новая заявка" : ("№" + (l.row - 1) + " — " + esc(l.customer))) + '</h2>'
     + '<div id="kp_statusRow" style="margin-bottom:14px"></div>'
@@ -1404,12 +1261,12 @@ function renderDetail(lead, isNew, panel, draft){
     + '<label class="field"><span class="lbl">Объект / адрес</span><input type="text" id="k_object" value="' + esc(l.object) + '"></label>'
     + '<label class="field"><span class="lbl">Суть предложения</span><textarea id="k_essence" rows="2">' + esc(l.essence) + '</textarea></label>'
     + '<div class="row3">'
-    + '<label class="field"><span class="lbl">Сумма КП, ₽</span><input type="number" id="k_amount" value="' + l.amount + '"></label>'
-    + '<label class="field"><span class="lbl">Статус</span><select id="k_status">' + STATUS_NAMES.filter(s=>s===l.status || (!STATUS_ARCHIVAL[s] && !["Выиграно","Оплачено"].includes(l.status)) || (!isNew && !STATUS_ARCHIVAL[l.status] && s==="Отказ")).map(function(s){ return '<option value="'+esc(s)+'" '+(s===l.status?'selected':'')+'>'+esc(s==='Согласование условий'?'Подготовка договора':s==='Переговоры'?'Обсуждение':s)+'</option>'; }).join("") + '</select></label>'
+    + '<label class="field"><span class="lbl">Сумма КП, ₽</span><input type="number" step="0.01" min="0" id="k_amount" value="' + l.amount + '"></label>'
+    + '<label class="field"><span class="lbl">Статус</span><select id="k_status">' + STATUS_NAMES.filter(s=>s===l.status || (!STATUS_ARCHIVAL[s] && !["Выиграно","Частично оплачено","Оплачено"].includes(l.status)) || (!isNew && !STATUS_ARCHIVAL[l.status] && s==="Отказ")).map(function(s){ return '<option value="'+esc(s)+'" '+(s===l.status?'selected':'')+'>'+esc(s==='Согласование условий'?'Подготовка договора':s==='Переговоры'?'Обсуждение':s)+'</option>'; }).join("") + '</select></label>'
     + '<label class="field"><span class="lbl">Кто выставил КП</span><input type="text" id="k_owner" value="' + esc(l.owner) + '"></label>'
     + '</div>'
     + '<label class="field"><span class="lbl">Дата последнего контакта</span><input type="date" id="k_lastContact" value="' + esc(l.lastContact) + '" style="max-width:220px"></label>'
-    + (panel ? '</details>' : '')
+    + (panel ? '</details>' : terms)
     + '<div id="kp_notice"></div>'
     + '<div class="actions">'
     + '<button class="primary" id="kpSaveBtn">' + (isNew ? "Создать заявку" : "Сохранить изменения") + '</button>'
@@ -1516,6 +1373,7 @@ function renderDetail(lead, isNew, panel, draft){
       object: document.getElementById("k_object").value.trim(),
       essence: document.getElementById("k_essence").value.trim(),
       amount: +document.getElementById("k_amount").value || 0,
+      postpay: document.getElementById("k_postpay").checked,
       status: document.getElementById("k_status").value,
       owner: document.getElementById("k_owner").value.trim(),
       lastContact: document.getElementById("k_lastContact").value,
@@ -3191,7 +3049,7 @@ document.addEventListener('DOMContentLoaded', () => { if (sectionForHash(locatio
 <link rel="stylesheet" href="next-step.css?v=20261229a">
 <script src="quote-followup.js?v=my20261231c"></script>
 <script src="mail-view.js?v=20261231fullnav"></script>
-<script src="chat.js?v=20261231nav2"></script>
+<script src="chat.js?v=20270102mpb1"></script>
 <button id="apiGear" title="Настройки подключения" aria-label="Настройки">⚙</button>
 <div id="apiModal"><div class="box">
   <h2>Подключение к таблице</h2>
@@ -3279,10 +3137,10 @@ document.addEventListener('DOMContentLoaded', () => { if (sectionForHash(locatio
   if (!apiCfg().key && !moved) openApiSettings();          // после переноса данных ключ таблицы не нужен — только мост
 })();
 </script>
-<script src="crm.js?v=bell20261231"></script>
+<script src="crm.js?v=20270102mpb1"></script>
 <link rel="stylesheet" href="bell.css?v=delivery20261231">
 <script src="bell.js?v=delivery20261231"></script>
-<script src="quick-task.js?v=my20261231c"></script>
+<script src="quick-task.js?v=20270102mpb1"></script>
 <script>
 MPBNav.init(MPBC);
 MPBC.on("login",function(){
@@ -3296,13 +3154,16 @@ MPBC.on("login",function(){
 <script>["login","logout","ready"].forEach(function(event){MPBC.on(event,function(){renderCalculations(sectionForHash(location.hash)==="calculations" && !isEngineer());renderSupplies(sectionForHash(location.hash)==="supplies" && !isEngineer());});});</script>
 <link rel="stylesheet" href="my-tasks.css?v=my20261231c">
 <script src="my-tasks.js?v=my20261231c"></script>
-<script src="extras.js?v=my20261231c"></script>
+<script src="extras.js?v=20270102mpb1"></script>
 <script src="team.js?v=20261231nav2"></script>
 <script src="auto.js?v=20261231dialogs"></script>
 <script src="stages.js?v=20261204work"></script>
 <link rel="stylesheet" href="mail-view.css?v=20261231fullnav">
-<script src="clients.js?v=20261231dialogs"></script>
-<script src="pay.js?v=20261223search"></script>
+<script src="clients.js?v=20270102mpb1"></script>
+<link rel="stylesheet" href="payment-quote.css?v=20270102mpb1">
+<link rel="stylesheet" href="payment-handoff.css?v=20270102mpb1">
+<script src="payment-handoff.js?v=20270102mpb1"></script>
+<script src="pay.js?v=20270102mpb1"></script>
 <script src="kpv.js?v=20261219multi"></script>
 
 <script>

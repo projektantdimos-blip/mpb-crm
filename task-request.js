@@ -24,7 +24,7 @@
     "испытания разного рода": ["Укажи испытуемую систему, адрес объекта, ФИО и телефон заказчика.", ["system","address","customer","customerPhone"]],
     "заключить договор на то": ["Запиши адрес, ФИО, телефон и обслуживаемые системы. После подписания договора внеси объект в реестр ТО.", ["address","customer","customerPhone","systems"]]
   };
-  window.mountTaskRequest = function(host, type) {
+  window.mountTaskRequest = function(host, type, task) {
     const key = type.toLowerCase().trim().replace(/ё/g,"е");
     if(host.dataset.type === key)return;
     host.dataset.type=key;
@@ -42,7 +42,7 @@
       const keys=remote?[...survey,"size","video"]:guide[1];
       get("[data-options]").innerHTML=keys.map(k=>{
         const [label,,id]=fields[k];
-        const checked=selected.has(k)?selected.get(k):id?!document.getElementById(id)?.value.trim():["size","video","access"].includes(k);
+        const checked=selected.has(k)?selected.get(k):id?!(task ? task[id.slice(2)] : document.getElementById(id)?.value)?.trim():["size","video","access"].includes(k);
         return '<label><input type="checkbox" value="'+k+'" '+(checked?'checked':'')+'> '+label+'</label>';
       }).join("");
       preview();

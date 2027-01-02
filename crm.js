@@ -290,9 +290,9 @@
   /* ---------- журнал изменений: перехват сохранений задач и заявок ---------- */
   var known = { tasks: {}, leads: {} };
   C.known = known;
-  var TASK_KEYS = ["customer", "address", "contractNo", "workType", "startDate", "dueDate", "stage", "deadline", "siteContact", "siteContactPhone", "comment", "closed", "manager"];
-  var LEAD_KEYS = ["date", "customer", "contact", "phoneEmail", "funnel", "object", "essence", "amount", "status", "lastContact", "owner", "comment", "nextAction", "nextActionDate", "issuedQuote"];
-  var LABELS = { customer: "Заказчик", address: "Адрес", contractNo: "Договор", workType: "Вид работ", startDate: "Начало", dueDate: "Срок договора", stage: "Этап", deadline: "Дедлайн этапа", siteContact: "Контакт на объекте", siteContactPhone: "Телефон", comment: "Комментарий", closed: "Закрыта", manager: "Ответственный за заказчика",
+  var TASK_KEYS = ["customer", "address", "contractNo", "taskAmount", "postpay", "workType", "startDate", "dueDate", "stage", "deadline", "siteContact", "siteContactPhone", "comment", "closed", "manager"];
+  var LEAD_KEYS = ["date", "customer", "contact", "phoneEmail", "funnel", "object", "essence", "amount", "status", "lastContact", "owner", "comment", "nextAction", "nextActionDate", "issuedQuote", "postpay"];
+  var LABELS = { customer: "Заказчик", address: "Адрес", contractNo: "Договор", taskAmount: "Сумма задачи", postpay: "Постоплата", workType: "Вид работ", startDate: "Начало", dueDate: "Срок договора", stage: "Этап", deadline: "Дедлайн этапа", siteContact: "ФИО на объекте", siteContactPhone: "Телефон", comment: "Комментарий", closed: "Закрыта", manager: "Ответственный за заказчика",
     date: "Дата заявки", contact: "Контакт", phoneEmail: "Телефон / Email", funnel: "Воронка", object: "Объект", essence: "Суть", amount: "Сумма", status: "Статус", lastContact: "Последний контакт", owner: "Кто выставил" };
   function pick(o, keys) { var r = {}; keys.forEach(function (k) { if (o && o[k] !== undefined) r[k] = o[k]; }); return r; }
   function diff(before, after, keys) { var ch = []; keys.forEach(function (k) { if (after[k] !== undefined && String(before[k] == null ? "" : before[k]) !== String(after[k] == null ? "" : after[k])) ch.push(k); }); return ch; }

@@ -70,8 +70,8 @@
       c.innAuto = detectInn(c); c.inn = mt.inn || c.innAuto; c.innManual = !!mt.inn;
       c.open = c.tasks.filter(function (t) { return !t.closed; });
       c.closedN = c.tasks.length - c.open.length;
-      c.won = c.leads.filter(function (l) { return l.status === "Выиграно"; });
-      c.live = c.leads.filter(function (l) { return ["Выиграно", "Отказ", "Отложено"].indexOf(l.status) < 0; });
+      c.won = c.leads.filter(function (l) { return ["Выиграно", "Частично оплачено", "Оплачено"].includes(l.status); });
+      c.live = c.leads.filter(function (l) { return ["Выиграно", "Частично оплачено", "Оплачено", "Отказ", "Отложено"].indexOf(l.status) < 0; });
       c.wonSum = c.won.reduce(function (s, l) { return s + (+l.amount || 0); }, 0);
       c.liveSum = c.live.reduce(function (s, l) { return s + (+l.amount || 0); }, 0);
       var last = ""; c.leads.forEach(function (l) { var d = String(l.lastContact || l.date || "").slice(0, 10); if (d > last) last = d; }); c.last = last;
@@ -544,7 +544,7 @@
     const due=new Date(d);due.setDate(due.getDate()+1);const follow=due.toLocaleDateString("sv-SE");
     var num = String(info.num || "").trim(), src = info.source || "переписки";
     return load(true).then(function () {
-      var closed = ["Выиграно", "Отказ", "Отложено"], later = ["Переговоры", "Согласование условий", "Выиграно", "Отказ", "Отложено"];
+      var closed = ["Выиграно", "Частично оплачено", "Оплачено", "Отказ", "Отложено"], later = ["Переговоры", "Согласование условий", "Выиграно", "Частично оплачено", "Оплачено", "Отказ", "Отложено"];
       var byNum = null;
       if (num) {
         var re = kpRe(num);
