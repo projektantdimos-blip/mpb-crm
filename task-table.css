@@ -80,8 +80,23 @@
 .tt-reverse button svg{transform:rotate(180deg)}
 .tt-head .tt-owner{position:relative;padding:0 6px;margin-left:-6px}
 .tt-owner select{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;padding:0}
-.tt-entry{position:relative;border-bottom:1px solid var(--line);background:var(--card);container:task-row / inline-size}
-.tt-entry:hover,.tt-entry:focus-within{background:color-mix(in srgb,var(--blue-l) 60%,var(--card))}
+/* Фон и полоса зависят от исполнителя. Цвет шкалы по-прежнему задаёт вид работ. */
+.tt-entry{
+  --tt-wash:10%;--tt-hover:0%;--tt-rule:color-mix(in srgb,var(--tt-person) 29%,var(--card));
+  position:relative;container:task-row / inline-size;
+  background:color-mix(in srgb,var(--tt-person) calc(var(--tt-wash) + var(--tt-hover)),var(--card));
+  border-bottom:1px solid var(--tt-rule);
+}
+.tt-entry.tt-unassigned{--tt-wash:5%}
+.tt-entry::before{content:"";position:absolute;inset:0 auto 0 0;width:4px;background:var(--tt-person);pointer-events:none}
+.tt-entry:hover,.tt-entry:focus-within{--tt-hover:6%}
+.tt-list:not(.tt-groups) .tt-repeat{box-shadow:inset 0 1px var(--tt-rule)}
+[data-theme=dark] .tt-entry{
+  --tt-wash:18%;--tt-rule:color-mix(in srgb,var(--tt-person) 43%,var(--card));
+}
+[data-theme=dark] .tt-unassigned{--tt-wash:9%}
+.tt-entry .tt-person span{font-weight:600}
+.tt-entry .tt-person.tt-quiet{font-size:12.5px}
 .tt-root .tt-row{min-height:59px;text-align:left;padding-block:8px}
 .tt-root .tt-edit{position:absolute;inset:0 0 0 auto;width:36px;color:var(--tt-dim)}
 .tt-edit svg.i{width:15px;height:15px}
@@ -102,12 +117,12 @@
 .tt-stage-line{justify-content:space-between;font-size:13.5px;font-weight:500;line-height:1.23}
 .tt-stage-line small{font-size:11.5px;flex:none}
 .tt-progress{gap:3px;margin-top:3px}
-.tt-progress i{height:4px;background:var(--tt-edge);flex:1;border-radius:4px}
+.tt-progress i{height:4px;background:color-mix(in srgb,var(--tt-text) 13%,transparent);flex:1;border-radius:4px}
 .tt-progress i.tt-done{background:var(--tt-type)}
 .tt-person{font-size:13px;font-weight:500;gap:8px}
 .tt-person i {
   font-style:normal;display:inline-grid;place-items:center;width:26px;height:26px;border-radius:50%;
-  color:var(--tt-person);background:color-mix(in srgb,var(--tt-person) 12%,white);font-size:12px;font-weight:700;flex:none;
+  color:color-mix(in srgb,var(--tt-person) 65%,#0b2440);background:color-mix(in srgb,var(--tt-person) 22%,white);font-size:12px;font-weight:700;flex:none;
 }
 [data-theme=dark] .tt-person i{background:color-mix(in srgb,var(--tt-person) 45%,var(--card));color:var(--ink)}
 .tt-time{align-items:flex-start}
@@ -134,7 +149,7 @@
   display:flex;align-items:center;justify-content:space-between;margin:0;padding:10px 6px 4px;position:sticky;top:0;
   background:var(--bg);z-index:1;
 }
-.tt-group .tt-entry{border:1px solid var(--tt-edge);border-radius:12px;overflow:hidden}
+.tt-group .tt-entry{border:1px solid var(--tt-rule);border-radius:12px;overflow:hidden}
 .tt-group .tt-row{scroll-margin-top:50px}
 @container task-area (min-width:1250px) {
   .tt-root .tt-grid{--tt-pad:20px;--tt-gap:16px;grid-template-columns:119px minmax(0,1.35fr) minmax(150px,.91fr) minmax(0,1.16fr) 130px 123px}

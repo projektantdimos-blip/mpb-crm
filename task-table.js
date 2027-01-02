@@ -22,6 +22,19 @@
   const collator = new Intl.Collator("ru", {numeric:true, sensitivity:"base"});
   const norm = s => String(s || "").trim().toLowerCase().replace(/ё/g,"е");
   const ownerName = t => t.responsible || "";
+  const ownerColors = new Map([
+    ["алексей", "#2176de"], ["дмитрий", "#11916c"], ["максим", "#ef8a24"],
+    ["игорь", "#8756cd"], ["кристина", "#cc398c"]
+  ]);
+  function ownerColor(t) {
+    const name=norm(ownerName(t));
+    if (!name) return "#7e8da4";
+    if (ownerColors.has(name)) return ownerColors.get(name);
+    // У остальных сотрудников цвет постоянный, даже при смене фильтра и сортировки.
+    let hue=0;
+    for (const ch of name) hue=(hue*31+ch.codePointAt(0))%300;
+    return `hsl(${hue+25} 58% 44%)`;
+  }
   const customer = t => t.customer || "Без названия";
   const valid = iso => /^\d{4}-\d\d-\d\d$/.test(iso) && Number.isFinite(Date.parse(iso));
   const color = t => wtColor(t.workType);
@@ -51,8 +64,7 @@
   function person(t) {
     const name = ownerName(t);
     if (!name) return '<span class="tt-person tt-quiet">Не назначен</span>';
-    const palette = {Алексей:"#2666b3", Дмитрий:"#168060", Максим:"#a9521b", Игорь:"#7557b6"};
-    const c = Object.hasOwn(palette,name) ? palette[name] : "var(--blue)";
+    const c = ownerColor(t);
     return `<span class="tt-person" title="${esc(name)}"><i style="--tt-person:${c}" aria-hidden="true">${esc(name.charAt(0))}</i><span>${esc(name)}</span></span>`;
   }
   function work(t) {
@@ -69,13 +81,14 @@
   function overdueContract(t,today) {
     return !t.closed && valid(t.dueDate) && t.dueDate < today;
   }
-  function row(t,today) {
+  function row(t,today,previous) {
     const {kind,date,label} = timing(t,today);
     const mark = {overdue:"alert",soon:"clock",closed:"check"}[kind];
     const late = overdueContract(t,today);
     const num = contractNumber(t);
     const edit = esc("Открыть задачу · "+customer(t));
-    return `<div class="tt-entry" style="--tt-type:${color(t)}">
+    const repeat=previous && ownerName(previous)===ownerName(t);
+    return `<div class="tt-entry${repeat?" tt-repeat":""}${ownerName(t)?"":" tt-unassigned"}" style="--tt-person:${ownerColor(t)};--tt-type:${color(t)}">
       <button class="tt-row tt-grid" data-preview="${Number(t.row)}" aria-controls="tc-panel" aria-expanded="false">
         <span class="tt-time tt-${kind}" title="Срок этапа · ${esc(fmtDate(t.deadline))}">
           <strong>${mark ? ico(mark) : ""}${date}</strong>${label ? `<small>${label}</small>` : ""}
@@ -180,6 +193,7 @@
         heading("deadline","Срок этапа")+heading("customer","Заказчик и объект")+
         heading("workType","Работы / договор")+heading("stage","Этап")+owner+heading("dueDate","Срок договора");
       list.classList.toggle("tt-groups",state.grouped);
+      const renderRow=(t,i,rows)=>row(t,today,rows[i-1]);
       if (!visible.length) {
         const empty=tasks.length ? "По этим условиям задач нет" : "Пока нет задач";
         list.innerHTML=`<div class="tt-empty" role="status">${empty}${tasks.length ? '<button data-reset>Показать все задачи</button>' : ''}</div>`;
@@ -188,8 +202,8 @@
         visible=groups.flat();
         list.innerHTML=groups.map(group=>`<section class="tt-group">
           <h3>${person(group[0])}<small>${group.length}</small></h3>
-          ${group.map(t=>row(t,today)).join("")}</section>`).join("");
-      } else list.innerHTML=visible.map(t=>row(t,today)).join("");
+          ${group.map(renderRow).join("")}</section>`).join("");
+      } else list.innerHTML=visible.map(renderRow).join("");
       list.scrollTop=scroll;
       if(current)highlight();
     }
