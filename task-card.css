@@ -74,6 +74,11 @@
 .tc-flag[data-state=yes]{color:var(--tt-green);font-weight:600}
 .tc-flag[data-state=yes] i{background:var(--tt-green);color:var(--card);border-color:transparent}
 .tc-flag[data-state=unknown] i{border-style:dashed}
+.tc-payment button.tc-flag[data-tc]{padding:4px 5px;margin:-3px -5px;font-size:inherit;color:var(--tt-accent)}
+.tc-payment button.tc-flag[data-tc] i{border:1.5px solid currentColor}
+.tc-payment button.tc-flag[data-state=yes]{color:var(--tt-green);font-weight:600}
+.tc-payment button.tc-flag[data-state=yes] i{border-color:var(--tt-green)}
+.tc-payment .tc-manual{padding:2px 6px;background:var(--blue-l);color:var(--tt-accent);border-radius:5px;max-width:100%;overflow-wrap:anywhere}
 .tc-payment .tc-balance{font-weight:550;margin-left:auto;white-space:nowrap}
 .tc-soon{color:var(--tt-amber)}
 .tc-late,.tc-popup .tc-late,.tc-warning,.tc-error{color:var(--tt-red)}

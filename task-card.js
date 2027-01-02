@@ -82,18 +82,77 @@ window.MPBTaskCard = (() => {
       return `<div class="tc-line tc-contract"><span>Договор ${contractNumber(t)} <span class="tc-period">${start} ${end}</span></span>
         <strong class="tc-${color}">${label}</strong></div>`;
     }
-    // Галочки вычисляет сервер по привязкам к строке задачи. Черновики полей не затрагиваем.
+    // Оплата обновляется отдельно от комментария и срока, сохраняя черновик.
     function amountButton(value,quoteAmount){
       return `<button type="button" class="tc-amount" data-tc="amount" title="Изменить сумму задачи по договору">
         ${quoteAmount?"Сумма КП":"Сумма задачи"} <b>${value||quoteAmount?rub(value||quoteAmount):"Указать"}</b>${ico("pen")}</button>`;
     }
-    function paymentFlag(label,on){
+    function paymentFlag(label,on,manual,editable=false){
       const state=on===null?"unknown":on?"yes":"no";
-      const hint=on===null?"Укажите сумму задачи для проверки полной оплаты":on?"Подтверждено по поступлениям из 1С":"По разнесённым платежам из 1С не подтверждено";
-      return `<span class="tc-flag" data-state="${state}" role="img" aria-label="${label} — ${hint}" title="${hint}">
-        <i aria-hidden="true">${on?ico("check"):on===null?"−":""}</i>${label}</span>`;
+      const source=manual?"Вручную · "+manual.by+" · "+manualDate(manual.at):on?"Подтверждено по поступлениям из 1С":"Поступлений из 1С нет";
+      const hint=editable?manual?source+". Нажмите, чтобы снять ручную отметку":"Нажмите, чтобы подтвердить полную оплату вручную":source;
+      const attrs=`class="tc-flag" data-state="${state}" aria-label="${label} — ${esc(hint)}" title="${esc(hint)}"`;
+      const content=`<i aria-hidden="true">${on?ico("check"):""}</i>${label}`;
+      return editable?`<button type="button" data-tc="manual-payment" role="checkbox" aria-checked="${!!on}" ${attrs}>${content}</button>`
+        :`<span role="img" ${attrs}>${content}</span>`;
     }
-    let paymentVersion=0;
+    const manualDate=at=>new Date(at*1000).toLocaleString("ru-RU",{day:"2-digit",month:"2-digit",year:"numeric",hour:"2-digit",minute:"2-digit"});
+    let paymentVersion=0, paymentInfo, pendingPayment;
+    function confirmPayment(){
+      const info=paymentInfo;
+      if(!info||info.row!==t.row)return;
+      const mark=info.manualPaid;
+      const amount=info.taskAmount||info.quoteAmount||"";
+      const title=mark?"Снять ручную отметку об оплате?":"Точно хотите отметить задачу как полностью оплаченную?";
+      const note=mark?(info.fullyPaidBy1C?"Полная оплата подтверждена в 1С. Обе галочки останутся.":"Отметки пересчитаются по поступлениям из 1С.")
+        :"В карточке появится отметка «Вручную». Сумма поступлений из 1С не изменится.";
+      const quote=info.leadRow?`<p>Статус КП № ${Number(info.leadRow)-1} ${mark?"будет пересчитан":"изменится на «Оплачено»"}.</p>`:"";
+      pendingPayment={row:t.row,body:{paid:!mark,expectedAt:mark?.at??null,expectedAmount:amount}};
+      dialog(title,`<div class="tc-proposal"><strong>№ ${t.row} · ${esc(customer(t))}</strong>
+        ${t.address?`<p>${esc(t.address)}</p>`:""}<div>${amount?rub(amount):"Сумма не указана"}</div></div>
+        ${mark?`<p>Отметил(а) ${esc(mark.by)} · ${manualDate(mark.at)}</p>`:""}<p>${note}</p>${quote}
+        ${actions("confirm-payment",mark?"Снять отметку":"Да, оплачено")}`);
+      field(".tc-end [data-tc=dismiss]").focus();
+    }
+    async function savePayment(){
+      const pending=pendingPayment;
+      if(!pending||pending.row!==t.row||!pop.open||saving)return;
+      const row=pending.row;
+      const current=()=>panel.isConnected&&!panel.hidden&&t.row===row&&window.MPBC?.me?.id===id;
+      const buttons=[...pop.querySelectorAll("button")];
+      saving=true;panel.inert=true;
+      buttons.forEach(b=>b.disabled=true);
+      try{
+        const info=await MPBC.call("/onec/task/"+Number(row)+"/manual",{body:{...pending.body,confirmed:true}});
+        if(!current())return;
+        pop.close();
+        renderPayment(find(".tc-payment"),info);
+        toast(pending.body.paid?"Полная оплата отмечена вручную":info.fullyPaid?"Ручная отметка снята. Оплата подтверждена в 1С":"Ручная отметка снята");
+      }catch(error){
+        if(!current())return;
+        pop.close();fail(String(error));payments();
+      }finally{
+        saving=false;panel.inert=false;
+        buttons.forEach(b=>b.disabled=false);
+        pendingPayment=null;
+      }
+    }
+    function renderPayment(box,info){
+      ++paymentVersion;
+      paymentInfo={...info,row:t.row};
+      if(!field("[data-meta=taskAmount]")){
+        t.taskAmount=info.taskAmount;t.postpay=!!info.postpay;
+      }
+      const mark=info.manualPaid;
+      const quote=info.leadRow?`<a href="#/kpreg/lead/${Number(info.leadRow)}" title="Открыть связанное КП">КП № ${Number(info.leadRow)-1}</a>`:"";
+      const term=info.postpay?'<span class="tc-postpay" title="Оплата после сдачи работ">Постоплата</span>':"";
+      const received=info.received!==undefined?`<span>${mark?"По 1С":"Поступило"} <b>${rub(info.received)}</b></span>`:"";
+      const rest=Number(info.balance);
+      const detail=mark?`<small class="tc-manual" title="${esc(mark.by)} · ${manualDate(mark.at)}">Вручную · ${esc(mark.by)}</small>`
+        :!info.hasPayment||!rest?"":`<small class="tc-balance">${rest>0?"Остаток":"Переплата"} ${rub(Math.abs(rest))}</small>`;
+      box.innerHTML=`<div>${amountButton(info.taskAmount,info.quoteAmount)}${quote}${term}${received}</div>
+        <div class="tc-flags">${paymentFlag("Есть оплата",info.hasPayment,mark)}${paymentFlag("Оплачено полностью",info.fullyPaid,mark,!!mark||!info.fullyPaid)}${detail}</div>`;
+    }
     async function payments(){
       const box=find(".tc-payment");
       if(!box||!box.isConnected)return;
@@ -102,16 +161,7 @@ window.MPBTaskCard = (() => {
       try{
         const info=await MPBC.call("/onec/task/"+Number(t.row));
         if(!active())return;
-        if(!field("[data-meta=taskAmount]")){
-          t.taskAmount=info.taskAmount;t.postpay=!!info.postpay;
-        }
-        const quote=info.leadRow?`<a href="#/kpreg/lead/${Number(info.leadRow)}" title="Открыть связанное КП">КП № ${Number(info.leadRow)-1}</a>`:"";
-        const term=info.postpay?'<span class="tc-postpay" title="Оплата после сдачи работ">Постоплата</span>':"";
-        const received=info.received!==undefined?`<span>Поступило <b>${rub(info.received)}</b></span>`:"";
-        const rest=Number(info.balance);
-        const detail=!info.hasPayment||!rest?"":`<small class="tc-balance">${rest>0?"Остаток":"Переплата"} ${rub(Math.abs(rest))}</small>`;
-        box.innerHTML=`<div>${amountButton(info.taskAmount,info.quoteAmount)}${quote}${term}${received}</div>
-          <div class="tc-flags">${paymentFlag("Есть оплата",info.hasPayment)}${paymentFlag("Оплачено полностью",info.fullyPaid)}${detail}</div>`;
+        renderPayment(box,info);
       }catch{
         if(active())box.innerHTML=`<div>${amountButton(t.taskAmount)}<button data-tc="retry-payment">Проверить ещё раз</button></div><small>Не удалось проверить оплаты из 1С</small>`;
       }
@@ -209,7 +259,7 @@ window.MPBTaskCard = (() => {
           <div class="tc-line tc-object"><div><h2 id="tc-title">${esc(customer(t))}</h2>${work(t)}</div>${iconButton("pen","meta","Изменить данные задачи")}</div>
           <button class="tc-address" data-tc="address" title="Скопировать адрес">${ico("pin")}<span>${esc(t.address||"Указать адрес")}</span>${ico(t.address?"copy":"pen")}</button>
           ${contract()}
-          <section class="tc-payment" aria-label="Оплаты по задаче из 1С" aria-live="polite">
+          <section class="tc-payment" aria-label="Оплата задачи" aria-live="polite">
             <div>${amountButton(t.taskAmount)}</div><small>Проверяю поступления из 1С…</small>
           </section>
           ${focus()}${note()}${contact()}
@@ -398,6 +448,8 @@ window.MPBTaskCard = (() => {
         case "phone":return copy(t.siteContactPhone);
         case "amount":meta();field("[data-meta=taskAmount]").select();return;
         case "retry-payment":return payments();
+        case "manual-payment":return confirmPayment();
+        case "confirm-payment":return savePayment();
         case "steps":return steps();
         case "advance":{
           const stages=stagesFor(t.workType),i=stages.findIndex(x=>x.name===t.stage);
